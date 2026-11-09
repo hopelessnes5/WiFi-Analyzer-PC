@@ -4,5 +4,16 @@
     "type": "Mesh-узел",
     "vendor": "Xiaomi / Redmi",
     "source": "Сохранённая страница Redmi AX5"
+  },
+  "E4:AA:EC:CF:5F:EC": {
+    "name": "Xiaomi Outdoor Camera CW400",
+    "type": "IP-камера",
+    "device_kind": "camera",
+    "model": "Xiaomi Outdoor Camera CW400",
+    "vendor": "Tianjin Hualai Technology",
+    "source": "Подтверждено владельцем устройства",
+    "confidence": "user-confirmed",
+    "note": "Модель установлена владельцем для конкретного MAC, не по OUI.",
+    "miot_model": "isa.camera.hlc8a"
   }
 }

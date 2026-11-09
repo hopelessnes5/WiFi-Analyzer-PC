@@ -7,3 +7,19 @@
 .empty-content>span[data-icon]{display:inline-grid;place-items:center;color:#4c6788}
 .empty-content>span[data-icon] svg{width:38px;height:38px}
 .speed-gauge-wrap{flex-direction:column;align-items:center}
+
+/* Optional Mi Home model catalog — deliberately separate from OUI. */
+.mihome-db-panel {min-width:0}
+.mihome-db-chip {font-size:12px;color:var(--text-muted,#8d9caa);white-space:nowrap}
+.mihome-db-controls,.mihome-db-search {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.mihome-db-controls input[type=file] {min-width:0;max-width:100%;flex:1 1 200px;font-size:12px}
+.mihome-db-search .modal-input {flex:1 1 170px;min-width:0}
+.mihome-db-results {max-height:320px;overflow-y:auto;overflow-x:hidden;margin-top:8px}
+.mihome-model-row {display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(128,148,167,.18);padding:10px 0;min-width:0}
+.mihome-model-row>div{min-width:0;overflow-wrap:anywhere}
+.mihome-model-row strong,.mihome-model-row small{display:block}
+.mihome-model-row small{color:var(--text-muted,#8d9caa);font-size:11px;margin-top:3px}
+.mihome-model-row button{flex-shrink:0}
+.mihome-device-link{padding:2px 0;color:var(--accent,#85b8ff);background:none;border:0;text-decoration:underline;text-underline-offset:2px;font:inherit;font-size:11px;cursor:pointer;text-align:left}
+.model-modal{max-width:640px;width:calc(100vw - 32px);max-height:85vh;overflow:auto}
+@media(max-width:520px){.mihome-db-controls,.mihome-db-search{align-items:stretch}.mihome-db-search>button,.mihome-db-controls>button{flex:1 1 auto}}

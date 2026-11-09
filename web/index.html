@@ -21,7 +21,7 @@
 <aside class="sidebar" id="sidebar">
 <div class="brand">
 <div class="brand-icon"><span class="brand-mark" data-icon="wifi"></span></div>
-<div><div class="brand-name">WiFi<span>Analyzer</span></div><div class="brand-version">MATERIAL <span>1.9.0</span></div></div>
+<div><div class="brand-name">WiFi<span>Analyzer</span></div><div class="brand-version">MATERIAL <span>1.9.5</span></div></div>
 </div>
 <div class="nav-label">РАБОЧАЯ ОБЛАСТЬ</div>
 <nav aria-label="Основное меню" class="navigation">
@@ -90,7 +90,7 @@
   <div class="page-heading router-header"><div><h1>Роутер · MiWiFi</h1><p>После входа выберите MiWiFi как источник в верхнем списке адаптеров — его сети появятся на общих графиках.</p></div><span class="router-status-pill" id="miwifi-indicator">Нет подключения</span></div>
   <div class="router-workspace">
     <div class="panel router-access-panel">
-      <div class="panel-heading"><h2>Подключение к роутеру</h2><span class="tiny-label">Локальный API · чтение</span></div>
+      <div class="panel-heading"><h2>Подключение к роутеру</h2><span class="tiny-label">Локальный MiWiFi API</span></div>
       <div id="miwifi-session"></div>
       <p class="router-help">Пароль администратора используется только для входа и не сохраняется. Токен сеанса хранится в памяти локального сервера до выхода. При работе через HTTP роутер не шифрует трафик.</p>
     </div>
@@ -104,13 +104,27 @@
       <div id="miwifi-wifi" class="router-list"></div>
     </div>
     <div class="panel router-mesh-panel">
-      <div class="panel-heading"><div><h2>Mesh-топология</h2><div class="small-muted">Источник: misystem/topo_graph</div></div><button type="button" class="button button-secondary button-sm" data-action="router-mesh">Получить Mesh</button></div>
+      <div class="panel-heading"><div><h2>Mesh-топология</h2><div class="small-muted">Источники: топология и список устройств MiWiFi</div></div><button type="button" class="button button-secondary button-sm" data-action="router-mesh">Получить Mesh</button></div>
       <div id="miwifi-mesh" class="router-list">Подключитесь к роутеру.</div>
     </div>
     <div class="panel router-devices-panel">
       <div class="panel-heading"><div><h2>Устройства, известные роутеру</h2><div class="small-muted">Источник: misystem/devicelist · включая Mesh-клиентов</div></div><button type="button" class="button button-secondary button-sm" data-action="router-devices">Получить список</button></div>
       <div class="router-result-note" id="miwifi-devices-status" role="status">Список клиентов появится после авторизации.</div>
       <div id="miwifi-devices" class="router-list"></div>
+    </div>
+    <div class="panel router-discovery-panel">
+      <div class="panel-heading"><div><h2>Обнаружение и диагностика Mesh</h2><div class="small-muted">Mi Home · UDP 988 · xqsystem/init_info</div></div></div>
+      <div class="router-probe-controls"><label for="mesh-probe-ip">IP узла</label><input id="mesh-probe-ip" class="modal-input" value="192.168.31.97" inputmode="decimal" maxlength="15" placeholder="192.168.31.97" aria-label="Адрес Mesh-роутера"/><button type="button" class="button button-primary button-sm" data-action="router-probe">Проверить API</button><button type="button" class="button button-secondary button-sm" data-action="router-discover">Поиск UDP 988</button></div>
+      <p class="router-help">Проверки выполняются без пароля и не меняют настройки. Успешный ответ HTTP или UDP не доказывает, что Mesh-канал работает. HTTPS проверяется без проверки подлинности сертификата.</p>
+      <div id="mesh-probe-results" class="router-list" role="status">Проверка ещё не запускалась.</div>
+      <div id="mesh-discover-results" class="router-list"></div>
+    </div>
+    <div class="panel router-control-panel">
+      <div class="panel-heading"><div><h2>Информация и управление</h2><div class="small-muted">Действия доступны только после авторизации на выбранном роутере</div></div><button type="button" class="button button-secondary button-sm" data-action="router-info">Получить состояние</button></div>
+      <div id="miwifi-router-info" class="router-list">Получите сведения о роутере.</div>
+      <div class="router-probe-controls"><label for="router-new-name">Имя роутера</label><input id="router-new-name" class="modal-input" maxlength="24" placeholder="Новое имя" aria-label="Новое имя роутера"/><button type="button" class="button button-secondary button-sm" data-action="router-rename">Переименовать</button><button type="button" class="button button-danger-soft button-sm" data-action="router-reboot">Перезагрузить</button></div>
+      <p class="router-help">Переименование и перезагрузка, а также разрешение или запрет доступа клиентов в интернет выполняются только после подтверждения. Перезагрузка временно разорвёт соединение.</p>
+      <div id="router-command-status" class="router-result-note" role="status"></div>
     </div>
   </div>
 </section>
@@ -182,6 +196,17 @@
 <p class="small-muted">Переименуйте сети для удобства. Настоящее имя SSID не изменится.</p>
 <div class="alias-list" id="alias-list"></div>
 </div>
+<div class="panel mihome-db-panel">
+  <div class="panel-heading"><div><div class="eyebrow">НЕОБЯЗАТЕЛЬНАЯ БАЗА ДАННЫХ</div><h2>Каталог устройств Mi Home</h2></div><span class="mihome-db-chip" id="mihome-db-chip">Не подключён</span></div>
+  <p class="small-muted">Отдельная база SQLite с моделями из Mi Home 11.9.705. Не входит в <code>oui_mac.txt</code> и не увеличивает его. Работает без интернета.</p>
+  <div class="mihome-db-controls"><input type="file" id="mihome-db-file" accept=".sqlite,.db,.zip" aria-label="Файл базы Mi Home SQLite или ZIP"/><button class="button button-primary button-sm" data-action="mihome-db-import" type="button" id="mihome-db-import">Подключить файл</button><button class="button button-secondary button-sm" data-action="mihome-db-toggle" type="button" id="mihome-db-toggle" disabled>Отключить</button></div>
+  <div class="router-result-note" id="mihome-db-status" role="status">Сведения о каталоге загружаются…</div>
+  <div class="divider-soft"></div>
+  <label for="mihome-db-query" class="small-muted">Поиск по названию или идентификатору модели</label>
+  <div class="mihome-db-search"><input id="mihome-db-query" class="modal-input" placeholder="CW400, AX1800, isa.camera.hlc8a" maxlength="80"/><button class="button button-secondary button-sm" data-action="mihome-db-search" type="button">Найти</button></div>
+  <div id="mihome-db-results" class="mihome-db-results" role="status"></div>
+  <p class="small-muted">Для привязки модели к конкретному MAC откройте «Устройства» и выберите «Указать модель». Автоматически сопоставляются только точные идентификаторы MiOT — OUI определяет производителя, но не модель.</p>
+</div>
 <div class="panel">
 <div class="panel-heading"><div><div class="eyebrow">РЕЖИМ РАБОТЫ</div><h2>Источник данных</h2></div></div>
 <div class="setting-row"><div><h3>Демонстрационные данные</h3><p>Пример интерфейса без доступа к Wi-Fi. Все показатели помечены как тестовые.</p></div><button class="button button-secondary" data-action="demo-toggle" id="demo-button">Включить демо</button></div>
@@ -203,6 +228,15 @@
 <button aria-label="Все разделы" class="mobile-nav-item" data-action="toggle-menu"><span data-icon="menu"></span><span>Ещё</span></button>
 </nav>
 <div aria-labelledby="alias-modal-title" aria-modal="true" class="modal-backdrop hidden" id="alias-modal" role="dialog"><div class="modal"><div class="modal-head"><h2 id="alias-modal-title">Псевдоним сети</h2><button aria-label="Закрыть" class="icon-btn" data-action="alias-close">×</button></div><label for="alias-ssid">SSID (точное имя сети)</label><input class="modal-input" id="alias-ssid" placeholder="Имя сети"/><label for="alias-name">Ваш псевдоним</label><input class="modal-input" id="alias-name" placeholder="Например: Домашний роутер"/><div class="modal-footer"><button class="button button-secondary" data-action="alias-close">Отмена</button><button class="button button-primary" data-action="alias-save">Сохранить</button></div></div></div>
+<div aria-labelledby="model-modal-title" aria-modal="true" class="modal-backdrop hidden" id="model-modal" role="dialog">
+  <div class="modal model-modal"><div class="modal-head"><h2 id="model-modal-title">Привязать модель Mi Home</h2><button type="button" aria-label="Закрыть" class="icon-btn" data-action="model-modal-close">×</button></div>
+    <p class="small-muted" id="model-modal-mac"></p>
+    <label for="model-modal-query">Название или идентификатор модели</label>
+    <div class="mihome-db-search"><input id="model-modal-query" class="modal-input" placeholder="Например, CW400" maxlength="80"/><button type="button" class="button button-primary button-sm" data-action="model-modal-search">Найти</button></div>
+    <div class="mihome-db-results" id="model-modal-results" role="status"></div>
+    <div class="modal-footer"><button type="button" class="button button-secondary" data-action="model-modal-unlink">Убрать привязку</button><button type="button" class="button button-secondary" data-action="model-modal-close">Закрыть</button></div>
+  </div>
+</div>
 <div aria-live="polite" class="toast hidden" id="toast" role="status"></div>
 </body>
 </html>

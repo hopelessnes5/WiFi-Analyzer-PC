@@ -91,17 +91,17 @@ class RouterSecurityTests(unittest.TestCase):
         self.assertEqual(result[1]['band'],'2.4 GHz')
 
     def test_parse_client_mesh(self):
-        d=r.parse_clients({'list':[{'mac':'9c:9d:7e:44:f7:9a','name':'Mesh AP','isap':1,'online':1,
+        d=r.parse_clients({'list':[{'mac':'9c:9d:7e:44:f7:9a','name':'Mesh AP','isap':8,'online':1,
                                     'ip':[{'ip':'192.168.31.97'}]}]})
         self.assertEqual(d[0]['type'],'Mesh-узел')
         self.assertEqual(d[0]['ip'],'192.168.31.97')
         self.assertTrue(d[0]['online'])
 
     def test_topology_recursive_extract(self):
-        nodes=r.parse_mesh_topology({'code':0,'graph':{'mac':'00:11:22:33:44:55','name':'Root',
-                'children':[{'mac':'9C:9D:7E:44:F7:9A','name':'Mesh'}]}})
-        self.assertEqual(len(nodes),2)
-        self.assertEqual(nodes[1]['name'],'Mesh')
+        nodes=r.parse_mesh_topology({'code':0,'graph':{'mac':'00:11:22:33:44:55','name':'Root','mode':4,
+                'children':[{'mac':'9C:9D:7E:44:F7:9A','name':'Mesh','mode':8}]}})
+        self.assertEqual(len(nodes),1)
+        self.assertEqual(nodes[0]['name'],'Mesh')
 
     def test_frontend_has_no_token_persistence(self):
         web=Path(__file__).resolve().parents[1]/'web'

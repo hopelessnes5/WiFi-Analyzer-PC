@@ -8,6 +8,7 @@ import csv
 import ipaddress
 import json
 import locale
+import tempfile
 import os
 from pathlib import Path
 import re
@@ -24,6 +25,8 @@ import webbrowser
 import native_wifi
 import adapter_support
 import router_miwifi
+import router_discovery
+import mi_home_db
 import twoip_location
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -33,7 +36,7 @@ WEB = ROOT / 'web'
 DATA = ROOT / 'data'
 DATA.mkdir(exist_ok=True)
 LOCK = threading.Lock()
-APP_VERSION = '1.9.2'
+APP_VERSION = '1.9.6'
 PLATFORM = 'windows' if sys.platform.startswith('win') else 'macos' if sys.platform == 'darwin' else 'linux'
 MAC_RE = re.compile(r'(?i)\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b')
 IP_RE = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b')
@@ -594,23 +597,75 @@ def arp_entries():
 
 
 def identify_lan_device(dev, gateway=None):
-    """Attach OUI vendor; classify as router only with gateway or explicit local evidence."""
+    """Annotate a LAN device without confusing hardware identity with network role.
+
+    Per-device matches in known_devices.json can be owner-confirmed; an OUI
+    remains only a weak hint. Labels from the router are never discarded.
+    """
     mac = str(dev.get('mac') or '').upper().replace('-', ':')
     identified = dict(dev)
     vendor = adapter_support.vendor_from_mac(mac)
     if vendor:
         identified['vendor'] = vendor
-    if identified.get('ip') == gateway:
+    if gateway and identified.get('ip') == gateway:
         identified['type'] = 'Роутер'
     hints = read_json(ROOT / 'known_devices.json', {})
-    if isinstance(hints, dict):
-        hint = hints.get(mac)
-        if isinstance(hint, dict):
+    hint = hints.get(mac) if isinstance(hints, dict) else None
+    role = identified.get('type')
+    can_classify = role in ('Клиент роутера', 'Устройство')
+
+    if (isinstance(hint, dict) and hint.get('type') == 'IP-камера' and
+            hint.get('confidence') == 'user-confirmed' and can_classify):
+        # Confirmed identity is limited to this exact MAC, not the whole OUI.
+        identified['network_role'] = role
+        identified['type'] = 'IP-камера'
+        identified['device_kind'] = 'camera'
+        identified['model'] = str(hint.get('model') or '')[:80]
+        identified['classification_confidence'] = 'user-confirmed'
+        identified['classification_note'] = 'Модель подтверждена владельцем для данного MAC'
+    elif mac.startswith('E4:AA:EC:') and can_classify:
+        identified['network_role'] = role
+        identified['type'] = 'Возможно IP-камера'
+        identified['device_kind'] = 'camera_possible'
+        identified['classification_note'] = 'По OUI Tianjin Hualai; модель не подтверждена'
+        identified['classification_confidence'] = 'low'
+        if not (identified.get('name') or identified.get('hostname')):
+            identified['name'] = 'Xiaomi / Hualai (возможно камера)'
+
+    if isinstance(hint, dict):
+        # Operator-defined client names and identities are stronger than catalogs.
+        if not identified.get('name'):
             identified['name'] = str(hint.get('name') or '')[:80]
-            identified['vendor'] = str(hint.get('vendor') or vendor or '')[:80]
-            identified['source'] = 'Локальная база известных устройств'
-            if hint.get('type') == 'Mesh-узел' and identified.get('ip') != gateway:
-                identified['type'] = 'Mesh-узел'
+        identified['vendor'] = str(hint.get('vendor') or vendor or '')[:80]
+        identified['source'] = str(hint.get('source') or 'Локальная база известных устройств')[:100]
+        if hint.get('type') == 'Mesh-узел' and identified.get('ip') != gateway:
+            identified['type'] = 'Mesh-узел'
+
+    # Mi Home is an OPTIONAL, separate SQLite database. Xiaomi MiOT model
+    # identifiers can come from the router, a manual MAC link, or a confirmed
+    # local record. OUI never supplies a model ID.
+    linked = MIHOME_CATALOG.linked_model(mac) if MIHOME_CATALOG.active() else None
+    api_model = mi_home_db.valid_model(dev.get('miot_model'))
+    confirmed = mi_home_db.valid_model(hint.get('miot_model')) if isinstance(hint, dict) else None
+    model_id = linked or api_model or confirmed
+    match = MIHOME_CATALOG.get(model_id) if model_id else None
+    if match:
+        identified['catalog_model_id'] = match['model']
+        identified['catalog_name'] = match['name']
+        identified['catalog_category'] = match['category']
+        identified['catalog_region'] = match['region']
+        identified['catalog_match_source'] = ('Ручная привязка MAC' if linked else
+                                             'Идентификатор модели MiWiFi' if api_model else
+                                             'Подтверждённая локальная запись')
+        if not identified.get('model'):
+            identified['model'] = match['name'] or match['model']
+        if identified.get('type') in ('Устройство','Клиент роутера') and '.camera.' in match['model'].lower():
+            identified['network_role'] = identified['type']
+            identified['type'] = 'IP-камера'
+            identified['device_kind'] = 'camera'
+            identified['classification_confidence'] = 'exact-model-id'
+            identified['classification_note'] = ('Точная модель Mi Home: ' + identified['catalog_match_source'])
+        # Do NOT modify Mesh/router/AP roles. Device model != network role.
     return identified
 
 
@@ -727,6 +782,7 @@ def write_json(file, payload):
 
 ROUTER_SESSION = router_miwifi.RouterSession()
 TWOIP_GEO = twoip_location.GeoLocator(WEB / '2ip-servers.json', DATA / '2ip_api_token.txt')
+MIHOME_CATALOG = mi_home_db.MiHomeCatalog(DATA)
 
 
 def router_state():
@@ -741,6 +797,151 @@ def router_read_devices():
     # Names/OUI aliases from the local database are supplementary, not router claims.
     return {'devices': [identify_lan_device(d) for d in devices], 'source': 'router',
             'timestamp': datetime.now(timezone.utc).isoformat()}
+
+
+def router_read_mesh():
+    """Merge Mesh claims from independent router APIs, with source diagnostics.
+
+    A successful empty topology response does not prove that the Mesh link is
+    disconnected; some RA67 firmwares expose leaves in the device list instead.
+    """
+    nodes, sources, by_mac = [], [], {}
+    success = 0
+    for route in ('misystem/topo_graph', 'misystem/devicelist', 'xqnetwork/topo_graph'):
+        # Avoid trying the optional cross-firmware route if already confirmed.
+        if route == 'xqnetwork/topo_graph' and nodes: break
+        try:
+            payload = ROUTER_SESSION.api(route)
+            found = router_miwifi.parse_mesh_topology(payload)
+            source = router_miwifi.mesh_response_shape(payload)
+            sources.append({'api': route, 'status': 'ok', 'found': len(found), **source})
+            success += 1
+            for node in found:
+                mac = node.get('mac')
+                if mac and mac in by_mac:
+                    original = by_mac[mac]
+                    for key in ('name', 'ip', 'model', 'parent', 'online'):
+                        if not original.get(key) and node.get(key): original[key] = node[key]
+                    continue
+                enriched = {**node, 'api': route}
+                nodes.append(enriched)
+                if mac: by_mac[mac] = enriched
+        except (router_miwifi.RouterError, ValueError, TimeoutError, OSError) as exc:
+            sources.append({'api': route, 'status': 'error', 'message': str(exc)[:240]})
+    # The regular 'Устройства' page discovers machines from the OS neighbour/
+    # ARP table and identifies saved Mesh devices by MAC. Keep that evidence
+    # separate from topology claims: an ARP entry can be stale and it cannot
+    # prove that a Wi-Fi mesh link is currently healthy.
+    if not nodes:
+        try:
+            addresses = adapter_addresses(None)
+            local = ipaddress.ip_address(addresses['ip']) if addresses.get('ip') else None
+            subnet = ipaddress.ip_network(f'{local}/24', strict=False) if local and local.is_private else None
+            gateway_mac = None
+            discovered = 0
+            for ip, dev in arp_entries().items():
+                if subnet is None or ipaddress.ip_address(ip) not in subnet:
+                    continue
+                device = identify_lan_device(dev, addresses.get('gateway'))
+                if device.get('type') != 'Mesh-узел':
+                    continue
+                mac = str(device.get('mac') or '').upper()
+                if not MAC_RE.fullmatch(mac) or mac in by_mac:
+                    continue
+                nodes.append({'mac': mac, 'name': device.get('name') or 'Mesh-устройство',
+                              'ip': ip, 'model': '', 'parent': None, 'online': None,
+                              'type': 'Mesh-кандидат (LAN)', 'api': 'local/arp',
+                              'topology_confirmed': False})
+                by_mac[mac] = nodes[-1]
+                discovered += 1
+            sources.append({'api': 'local/arp', 'status': 'ok', 'found': discovered,
+                            'note': 'Кэш соседей ПК; не подтверждает активность Mesh'})
+        except (OSError, ValueError, TypeError) as exc:
+            sources.append({'api': 'local/arp', 'status': 'error', 'message': str(exc)[:160]})
+    if success == 0 and not nodes:
+        raise router_miwifi.RouterError('Не удалось получить Mesh-данные ни от одного API роутера. ' +
+                                       '; '.join(x['api'] + ': ' + x.get('message', 'error') for x in sources)[:350])
+    return {'nodes': nodes, 'source': 'router+local' if any(x.get('api') == 'local/arp' for x in nodes) else 'router',
+            'diagnostics': {'sources': sources,
+                            'message': ('Обнаружен известный Mesh-роутер в локальном ARP-кэше, но API роутера не подтвердил его Mesh-статус.'
+                                        if nodes and all(n.get('api') == 'local/arp' for n in nodes) else
+                                        'Роутер не сообщил узлы по проверенным API; это не подтверждает разрыв Mesh.' if not nodes else None)},
+            'timestamp': datetime.now(timezone.utc).isoformat()}
+
+
+def router_info():
+    """Expose a credential-free summary of router state, never raw API data.
+
+    newstatus/wifi_detail_all may include saved wireless passwords on some
+    firmwares; none of those fields are forwarded to the browser.
+    """
+    sources = {}
+    for route in ('misystem/router_info', 'misystem/router_name', 'misystem/status'):
+        try:
+            raw = ROUTER_SESSION.api(route)
+            if route == 'misystem/router_name':
+                data = {k: raw[k][:80] for k in ('name', 'locale')
+                        if isinstance(raw.get(k), str)}
+            elif route == 'misystem/router_info':
+                data = {k: raw[k] for k in ('name', 'model', 'hardware', 'mac', 'platform', 'version')
+                        if isinstance(raw.get(k), (str, int)) and len(str(raw[k])) <= 80}
+                # Some models nest hardware but may include serial and keys: whitelist only.
+                hw = raw.get('hardware')
+                if isinstance(hw, dict):
+                    data['hardware'] = {k: hw[k] for k in ('platform', 'version', 'mac')
+                                        if isinstance(hw.get(k), str) and len(hw[k]) <= 80}
+            else:
+                data = {}
+                for k in ('cpu', 'mem', 'wan'):
+                    group = raw.get(k)
+                    if isinstance(group, dict):
+                        permitted = {'cpu':('load', 'core'), 'mem':('usage', 'total'), 'wan':('ip',)}[k]
+                        data[k] = {x: group[x] for x in permitted if isinstance(group.get(x), (int,float,str)) and len(str(group[x])) <= 60}
+            sources[route] = {'ok':True, 'data':data}
+        except router_miwifi.RouterError as exc:
+            sources[route] = {'ok':False, 'error':str(exc)[:200]}
+    return {'sources':sources, 'source':'router', 'timestamp':datetime.now(timezone.utc).isoformat()}
+
+
+def router_command(payload):
+    """Explicit, validated administrative actions; no generic API passthrough."""
+    action = payload.get('action')
+    required_confirm = {'rename':'CHANGE_NAME', 'reboot':'REBOOT_ROUTER',
+                        'device_wan':'CHANGE_DEVICE_INTERNET'}
+    if action not in required_confirm or payload.get('confirm') != required_confirm[action]:
+        raise router_miwifi.RouterError('Команда требует отдельного подтверждения.')
+    if action == 'rename':
+        name = payload.get('name')
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 24:
+            raise router_miwifi.RouterError('Введите имя роутера длиной до 24 символов.')
+        old = ROUTER_SESSION.api('misystem/router_name')
+        locale = old.get('locale', '')
+        if not isinstance(locale, str): locale = ''
+        result = ROUTER_SESSION.command('rename', name=name, locale=locale)
+    elif action == 'reboot':
+        result = ROUTER_SESSION.command('reboot')
+    else:
+        mac = payload.get('mac')
+        allow = payload.get('allow')
+        if not isinstance(mac, str) or not MAC_RE.fullmatch(mac) or type(allow) is not bool:
+            raise router_miwifi.RouterError('Некорректные MAC-адрес или режим доступа.')
+        clients = router_miwifi.parse_clients(ROUTER_SESSION.api('misystem/devicelist'))
+        device = next((d for d in clients if d['mac'] == mac.upper().replace('-', ':')), None)
+        if not device:
+            raise router_miwifi.RouterError('Устройство отсутствует в актуальном списке клиентов роутера.')
+        if device.get('type') != 'Клиент роутера':
+            raise router_miwifi.RouterError('Нельзя менять WAN-доступ роутеров, Mesh-узлов и точек доступа.')
+        addresses = adapter_addresses(None)
+        local_ip = addresses.get('ip')
+        if device.get('ip') and device['ip'] in {local_ip, ROUTER_SESSION.status().get('ip'), addresses.get('gateway')}:
+            raise router_miwifi.RouterError('Изменение доступа управляющего ПК или роутера запрещено.')
+        if not allow and not local_ip:
+            raise router_miwifi.RouterError('IP компьютера неизвестен: отключение клиента запрещено во избежание потери доступа.')
+        result = ROUTER_SESSION.command('device_wan', mac=device['mac'], allow=allow)
+        result['mac'] = device['mac']
+        result['allow'] = allow
+    return {**result, 'timestamp':datetime.now(timezone.utc).isoformat(),
+            'note':'API принял команду, но фактическое завершение действия необходимо проверить отдельно.'}
 
 
 def router_scan_wifi():
@@ -762,7 +963,7 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
-    server_version = 'WiFiAnalyzerPC/1.9.0'
+    server_version = 'WiFiAnalyzerPC/1.9.6'
     def log_message(self, fmt, *args):
         if not (self.path.startswith('/api/snapshot') or self.path.startswith('/api/live')):
             print('[HTTP]', fmt % args)
@@ -793,11 +994,15 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/adapters':
                 return self.send(200, {'adapters': wifi_sources(), 'selected': SCAN_CACHE.adapter_id})
             if path == '/api/devices': return self.send(200, scan_devices())
+            if path == '/api/device-db/status': return self.send(200, MIHOME_CATALOG.status())
+            if path == '/api/device-db/search':
+                q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get('q', [''])[0]
+                return self.send(200, {'results': MIHOME_CATALOG.search(q)})
             if path == '/api/router/session': return self.send(200, router_state())
+            if path == '/api/router/info': return self.send(200, router_info())
             if path == '/api/router/devices': return self.send(200, router_read_devices())
             if path == '/api/router/mesh':
-                return self.send(200, {'nodes': router_miwifi.parse_mesh_topology(ROUTER_SESSION.api('misystem/topo_graph')),
-                                      'source': 'router', 'timestamp': datetime.now(timezone.utc).isoformat()})
+                return self.send(200, router_read_mesh())
             if path == '/api/router/radios':
                 return self.send(200, {'radios': router_miwifi.parse_router_radios(ROUTER_SESSION.api('xqnetwork/wifi_detail_all')),
                                       'source': 'router'})
@@ -810,6 +1015,8 @@ class Handler(BaseHTTPRequestHandler):
                 content_type = ('text/html' if filename.suffix == '.html' else 'text/javascript' if filename.suffix == '.js' else 'application/json' if filename.suffix == '.json' else 'text/css') + '; charset=utf-8'
                 return self.send(200, filename.read_bytes(), content_type)
             return self.send(404, {'error': 'Неизвестный маршрут'})
+        except mi_home_db.CatalogError as exc:
+            return self.send(400, {'error': str(exc)})
         except Exception as exc:
             return self.send(500, {'error': str(exc)})
 
@@ -831,8 +1038,44 @@ class Handler(BaseHTTPRequestHandler):
                 SCAN_CACHE.request_refresh()
                 return self.send(200, {'queued': True})
             if path == '/api/devices/scan': return self.send(200, scan_devices(active=True))
+            if path == '/api/device-db/import':
+                # Stream to a local temporary file, NOT JSON/base64 in memory.
+                try: length = int(self.headers.get('Content-Length', '0'))
+                except ValueError: raise ValueError('Неверная длина файла.')
+                if not 4 <= length <= mi_home_db.MAX_UPLOAD:
+                    return self.send(413, {'error': 'Максимальный размер загрузки: 65 МиБ.'})
+                temp_path = None
+                try:
+                    with tempfile.NamedTemporaryFile(prefix='mihome_upload_', suffix='.dat', dir=DATA, delete=False) as out:
+                        temp_path = Path(out.name)
+                        remaining = length
+                        while remaining:
+                            chunk = self.rfile.read(min(1024 * 1024, remaining))
+                            if not chunk: raise ValueError('Неполная передача файла SQLite/ZIP.')
+                            out.write(chunk)
+                            remaining -= len(chunk)
+                    return self.send(200, MIHOME_CATALOG.import_file(temp_path))
+                finally:
+                    if temp_path is not None: temp_path.unlink(missing_ok=True)
+            if path == '/api/device-db/enable':
+                return self.send(200, MIHOME_CATALOG.set_enabled(self.read_body(max_bytes=500).get('enabled')))
+            if path == '/api/device-db/link':
+                obj = self.read_body(max_bytes=1000)
+                return self.send(200, MIHOME_CATALOG.link(obj.get('mac'), obj.get('model')))
+            if path == '/api/device-db/unlink':
+                return self.send(200, MIHOME_CATALOG.unlink(self.read_body(max_bytes=500).get('mac')))
             if path == '/api/diagnostics': return self.send(200, diagnostics())
             if path == '/api/router/ping': return self.send(200, router_ping())
+            if path == '/api/router/probe':
+                obj = self.read_body(max_bytes=512)
+                addresses = adapter_addresses(None)
+                return self.send(200, router_discovery.http_probe(obj.get('ip'), addresses.get('ip')))
+            if path == '/api/router/discover':
+                addresses = adapter_addresses(None)
+                return self.send(200, router_discovery.discover(addresses.get('ip')))
+            if path == '/api/router/command':
+                obj = self.read_body(max_bytes=1024)
+                return self.send(200, router_command(obj))
             if path == '/api/router/logout':
                 result = ROUTER_SESSION.logout()
                 if SCAN_CACHE.adapter_id == ROUTER_SOURCE_ID:

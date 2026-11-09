@@ -2,7 +2,7 @@
 
 Credentials are used for one login attempt and never persisted. Session stok
 is held in RAM only. Only RFC1918 IPv4 literal targets are accepted, with no
-proxy and no HTTP redirect. Routes are an allowlist (no reboot/set commands).
+proxy and no HTTP redirect. Read endpoints have a strict allowlist; user-confirmed mutations use a separate allowlist.
 """
 import hashlib
 import ipaddress
@@ -130,8 +130,9 @@ class RouterSession:
         return self.status()
 
     def api(self, route):
-        allowed = {'misystem/devicelist', 'misystem/topo_graph', 'misystem/newstatus',
-                   'xqnetwork/wifi_list', 'xqnetwork/wifi_detail_all'}
+        allowed = {'misystem/devicelist', 'misystem/topo_graph', 'xqnetwork/topo_graph', 'misystem/newstatus',
+                   'xqnetwork/wifi_list', 'xqnetwork/wifi_detail_all',
+                   'misystem/router_info', 'misystem/router_name', 'misystem/status'}
         if route not in allowed: raise RouterError('Маршрут запрещён (только чтение).')
         with self.lock:
             if not self.ip or not self.token: raise RouterError('Сначала авторизуйтесь на роутере.')
@@ -159,6 +160,43 @@ class RouterSession:
         return data
 
 
+    def command(self, action, **params):
+        """Execute an explicitly requested command against the authenticated router.
+
+        These GET-mutation routes are taken from the user's Redmi AX5 web UI.
+        Callers MUST require a separate UI confirmation and POST to localhost.
+        Do not extend to generic route execution, device setup, or binding.
+        """
+        with self.lock:
+            if not self.ip or not self.token: raise RouterError('Сначала авторизуйтесь на роутере.')
+            ip, token = self.ip, self.token
+        if action == 'rename':
+            name, locale = params.get('name'), params.get('locale')
+            if not isinstance(name, str) or not 1 <= len(name.strip()) <= 24 or any(ord(ch) < 32 for ch in name):
+                raise RouterError('Имя роутера должно содержать от 1 до 24 символов без управляющих символов.')
+            if not isinstance(locale, str) or len(locale) > 24 or any(ord(ch) < 32 for ch in locale):
+                raise RouterError('Некорректное название расположения.')
+            route, query = 'misystem/set_router_name', {'name':name.strip(), 'locale':locale}
+        elif action == 'device_wan':
+            mac, allow = params.get('mac'), params.get('allow')
+            if not isinstance(mac, str) or not re.fullmatch(r'(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}', mac):
+                raise RouterError('Некорректный MAC-адрес устройства.')
+            if type(allow) is not bool:
+                raise RouterError('Для WAN разрешены только true и false.')
+            route, query = 'xqsystem/set_mac_filter', {'mac':mac.upper(), 'wan':'1' if allow else '0'}
+        elif action == 'reboot':
+            if params: raise RouterError('Для перезагрузки дополнительные параметры запрещены.')
+            route, query = 'xqsystem/reboot', {'client':'web'}
+        else:
+            raise RouterError('Команда не разрешена.')
+        url = '/cgi-bin/luci/;stok=' + token + '/api/' + route + '?' + urllib.parse.urlencode(query)
+        result = self._http(ip, url, timeout=8)
+        if result.get('code') not in (0, '0'):
+            raise RouterError('Роутер отклонил команду: код ' + str(result.get('code', 'неизвестен'))[:40])
+        # Return only the minimum result: never echo router response secrets.
+        return {'accepted':True, 'action':action, 'router_ip':ip}
+
+
 def parse_clients(payload):
     # MiWiFi devicelist contains list of clients; ip is an ARRAY of address records.
     results = []
@@ -174,8 +212,10 @@ def parse_clients(payload):
             ip_addr = next((v.get('ip') for v in ip_value if isinstance(v, dict) and v.get('ip')), None)
         elif isinstance(ip_value, str): ip_addr = ip_value
         results.append({'mac':mac, 'ip':ip_addr, 'name':str(item.get('name') or item.get('oname') or '')[:90],
-                        'online': bool(item.get('online', 0)), 'type':'Mesh-узел' if item.get('isap') == 1 else 'Клиент роутера',
-                        'parent_mac':item.get('parent'), 'source':'router'})
+                        'online': bool(item.get('online', 0)), 'wan_allowed': (bool(int(item['wan'])) if str(item.get('wan')) in ('0','1') else None), 'type':'Mesh-узел' if str(item.get('isap')) == '8' else 'Точка доступа' if str(item.get('isap')) == '1' else 'Клиент роутера',
+                        'parent_mac':item.get('parent'), 'source':'router',
+                        'miot_model': (str(item.get('miot_model') or item.get('model') or '')[:150]
+                                       if isinstance(item.get('miot_model') or item.get('model'), str) else '')})
     return results
 
 
@@ -214,22 +254,58 @@ def parse_router_radios(payload):
 
 
 def parse_mesh_topology(payload):
-    """Extract named nodes from variable MiWiFi topo_graph formats (read-only)."""
+    """Return only declared Mesh leaves, not every MAC encountered in the payload.
+
+    Redmi AX5 LuCI uses graph.leafs[].mode == 8; its device list uses isap == 8.
+    Graph.root can have a MAC but is *not* a leaf. Other client MACs in the
+    payload must not be reported as Mesh routers.
+    """
     nodes, seen = [], set()
+
+    def get_ip(obj):
+        value = obj.get('ip')
+        if isinstance(value, str): return value[:64]
+        if isinstance(value, list):
+            return next((str(x.get('ip'))[:64] for x in value
+                         if isinstance(x, dict) and isinstance(x.get('ip'), str)), None)
+        return None
+
     def walk(obj, depth=0):
-        if depth > 12 or len(nodes) >= 256:
-            return
+        if depth > 12 or len(nodes) >= 256: return
         if isinstance(obj, dict):
-            mac = str(obj.get('mac') or obj.get('bssid') or '').upper().replace('-', ':')
-            if re.fullmatch(r'(?:[0-9A-F]{2}:){5}[0-9A-F]{2}', mac) and mac not in seen:
-                seen.add(mac)
-                nodes.append({'mac': mac, 'name': str(obj.get('name') or obj.get('model') or obj.get('oname') or '')[:90],
-                              'ip': obj.get('ip') if isinstance(obj.get('ip'), str) else None,
-                              'model': str(obj.get('model') or '')[:80],
-                              'parent': obj.get('parent') or obj.get('parent_mac')})
+            mode = str(obj.get('mode', obj.get('isap', '')))
+            if mode == '8':
+                mac = str(obj.get('mac') or obj.get('bssid') or
+                          obj.get('macAddr') or obj.get('deviceMac') or '').upper().replace('-', ':')
+                if not re.fullmatch(r'(?:[0-9A-F]{2}:){5}[0-9A-F]{2}', mac): mac = None
+                ip = get_ip(obj)
+                name = str(obj.get('name') or obj.get('oname') or obj.get('devname') or
+                           obj.get('hardware') or obj.get('model') or 'Mesh-узел')[:90]
+                ident = mac or (ip and 'ip:' + ip) or ('name:' + name + ':' + str(len(nodes)))
+                if ident not in seen:
+                    seen.add(ident)
+                    nodes.append({'mac': mac, 'name': name, 'ip': ip,
+                                  'model': str(obj.get('model') or obj.get('hardware') or '')[:80],
+                                  'parent': obj.get('parent') or obj.get('parent_mac'),
+                                  'online': obj.get('online'),
+                                  'type': 'Mesh-узел'})
             for child in obj.values():
-                if isinstance(child, (dict, list)): walk(child, depth+1)
+                if isinstance(child, (dict, list)): walk(child, depth + 1)
         elif isinstance(obj, list):
-            for child in obj[:500]: walk(child, depth+1)
+            for child in obj[:500]: walk(child, depth + 1)
+
+    if not isinstance(payload, dict): raise RouterError('Неизвестный формат Mesh-топологии.')
     walk(payload)
     return nodes
+
+
+def mesh_response_shape(payload):
+    """Non-sensitive diagnostics: structure and counts, no tokens or device data."""
+    if not isinstance(payload, dict): return {'shape': 'invalid'}
+    graph = payload.get('graph')
+    leafs = graph.get('leafs') if isinstance(graph, dict) else None
+    entries = payload.get('list')
+    return {'shape': 'graph' if isinstance(graph, dict) else 'list' if isinstance(entries, list) else 'other',
+            'leafs': len(leafs) if isinstance(leafs, list) else None,
+            'devices': len(entries) if isinstance(entries, list) else None,
+            'show': payload.get('show') if isinstance(payload.get('show'), int) else None}

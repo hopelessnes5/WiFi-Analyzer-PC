@@ -34,3 +34,28 @@
 /* v1.8: connected-source action has space to wrap at phone widths */
 .router-connected{flex-wrap:wrap}
 @media(max-width:640px){.router-connected>div{flex-basis:calc(100% - 36px)}.router-connected>button{flex:1 1 145px;justify-content:center}}
+
+/* Detailed, low-density Mesh API diagnostics; do not report empty topology as disconnection. */
+.router-mesh-diagnostics {font-size:12px;line-height:1.6;color:var(--text-muted,#a8b5c5);border-top:1px solid var(--outline,#374151);padding:8px 2px;margin-top:6px;overflow-wrap:anywhere}
+.router-mesh-diagnostics strong {display:block;font-weight:600;margin-bottom:3px}
+
+
+/* v1.9.4: bounded local discovery and explicit router commands */
+.router-discovery-panel,.router-control-panel{grid-column:1/-1}
+.router-probe-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:9px 0}
+.router-probe-controls label{font-size:12px;color:var(--muted)}
+.router-probe-controls .modal-input{height:36px;min-width:150px;max-width:270px;flex:1 1 155px;margin:0;font-size:12px}
+.router-probe-controls .button{min-height:36px}
+.router-diagnostic-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--line2);padding:8px 0;font-size:12px;line-height:1.5}
+.router-diagnostic-row small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.router-diagnostic-row strong{font-size:12px}
+.router-diagnostic-row.error strong{color:#ffb7a9}
+.router-command-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.router-command-row .button{font-size:11px}
+.button-danger-soft{background:#4d292e;color:#ffd0d0;border:1px solid #77424a}
+.button-danger-soft:hover{background:#67363e}
+@media(max-width:600px){.router-probe-controls{align-items:stretch}.router-probe-controls label{width:100%}.router-probe-controls .modal-input{max-width:none;flex-basis:100%}.router-probe-controls .button{flex:1 1 110px}.router-diagnostic-row{align-items:start}}
+.router-diagnostic-row>div{flex:1 1 240px;min-width:0}
+.router-diagnostic-row>div strong,.router-diagnostic-row>div small{display:block;overflow-wrap:anywhere}
+.router-diagnostic-row>span{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.router-discovery-panel .router-result-note{overflow-wrap:anywhere;line-height:1.65}
