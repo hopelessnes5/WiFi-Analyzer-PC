@@ -12,6 +12,8 @@
 <link href="/original.css" rel="stylesheet"/>
 <link href="/material.css" rel="stylesheet"/><link href="/speed-custom.css" rel="stylesheet"/>
 <script defer="" src="/app.js"></script>
+
+
 </head>
 <body>
 <a class="skip-link" href="#main-dashboard">Перейти к содержимому</a>
@@ -19,7 +21,7 @@
 <aside class="sidebar" id="sidebar">
 <div class="brand">
 <div class="brand-icon"><span class="brand-mark" data-icon="wifi"></span></div>
-<div><div class="brand-name">WiFi<span>Analyzer</span></div><div class="brand-version">MATERIAL <span>1.8.2</span></div></div>
+<div><div class="brand-name">WiFi<span>Analyzer</span></div><div class="brand-version">MATERIAL <span>1.9.0</span></div></div>
 </div>
 <div class="nav-label">РАБОЧАЯ ОБЛАСТЬ</div>
 <nav aria-label="Основное меню" class="navigation">
@@ -135,22 +137,23 @@
 <div class="page-heading speed-heading"><div><h1>Скорость и задержка</h1></div><a class="button button-secondary button-sm" href="https://2ip.io/ru/speed/" rel="noopener noreferrer" target="_blank">2ip.io <span data-icon="external"></span></a></div>
 <div aria-label="Разделы диагностики" class="speed-mobile-tabs" role="group"><button aria-controls="speed-native-panel" aria-pressed="true" class="active" data-speed-tab="internet" type="button">Интернет</button><button aria-controls="speed-router-panel" aria-pressed="false" data-speed-tab="router" type="button">Роутер</button></div>
 <div class="speed-new-layout">
-<section class="panel speed-native-panel speed-2ip-panel" id="speed-native-panel" aria-label="Серверы 2ip.io">
-  <div class="speed-section-bar"><div class="speed-provider"><span class="speed-provider-mark">2<span>ip</span></span><div><strong>Тест интернет-соединения</strong><small>Серверы 2ip.io · собственный интерфейс</small></div></div><span class="speed-status-chip" id="speed-status-chip">Ожидание</span></div>
+<section class="panel speed-native-panel speed-2ip-panel" id="speed-native-panel" aria-label="Тест скорости через 2ip.io">
+  <div class="speed-section-bar"><div class="speed-provider"><span class="speed-provider-mark">2<span>ip</span></span><div><strong>Тест интернет-соединения</strong><small>2ip.io · собственный интерфейс · фиксированный каталог</small></div></div><span class="speed-status-chip" id="speed-status-chip">Ожидание</span></div>
   <div class="speed-stats" aria-live="polite">
     <div class="speed-stat"><div class="speed-stat-label"><span data-icon="download"></span> Скачивание</div><div class="speed-stat-value" id="speed-down">—</div><div class="speed-stat-unit">Мбит/с</div></div>
     <div class="speed-stat"><div class="speed-stat-label"><span data-icon="upload"></span> Отдача</div><div class="speed-stat-value" id="speed-up">—</div><div class="speed-stat-unit">Мбит/с</div></div>
     <div class="speed-stat"><div class="speed-stat-label"><span data-icon="activity"></span> Ping до сервера</div><div class="speed-stat-value" id="speed-server-ping">—</div><div class="speed-stat-unit">мс</div></div>
   </div>
-  <div class="speed-activity" aria-live="polite"><div class="speed-activity-label"><span id="speed-connect-label">Протокол измерения скорости не загружен</span><span id="speed-connect-ms">—</span></div><div class="speed-progress-track"><span id="speed-progress"></span></div></div>
-  <div class="speed-controls"><div class="speed-server-heading"><label for="speed-server-select">Сервер 2ip.io</label><button type="button" class="button button-secondary button-sm" data-action="speed-refresh-servers" id="speed-refresh-servers"><span data-icon="refresh"></span> Обновить список</button><label class="button button-secondary button-sm speed-import-label" for="speed-import-file"><span data-icon="upload"></span> Загрузить копию сайта</label><input type="file" id="speed-import-file" accept=".zip,.html,.htm,application/zip,text/html" class="speed-hidden-upload" aria-label="Импортировать ZIP или HTML-копию страницы 2ip.io"></div><div class="speed-controls-row"><select class="select" id="speed-server-select" aria-label="Сервер 2ip.io"><option value="">Загрузка списка…</option></select><button class="button button-primary" id="speed-check-server" data-action="speed-check" type="button"><span data-icon="activity"></span> Начать тест</button></div><p id="speed-server-update" class="speed-server-updated" role="status" aria-live="polite">Онлайн-обновление при наличии доступа к 2ip.io; HTML/ZIP можно загрузить вручную</p>
-  <div class="speed-update-error" id="speed-update-error" role="alert" hidden></div>
-  <details class="speed-diagnostics" id="speed-diagnostics"><summary>Журнал обновлений 2ip.io</summary>
-    <div class="speed-diagnostics-toolbar"><span id="speed-diagnostics-path">Локальный журнал: data/speed_servers.log</span><button type="button" class="button button-secondary button-sm" data-action="speed-copy-log">Скопировать</button><button type="button" class="button button-secondary button-sm" data-action="speed-download-log">Скачать .log</button></div>
-    <pre id="speed-diagnostics-log" tabindex="0" aria-label="Сведения об обновлениях 2ip.io">Для просмотра журнала раскройте этот раздел.</pre>
-  </details></div>
-  <details class="speed-inline-info" id="speed-api-note"><summary><span data-icon="info"></span> Как выполняется измерение?</summary><p>Протокол восстановлен из предоставленного файла <code>speed-2025.min.js</code>: PING, DOWNLOAD и UPLOAD через WebSocket-серверы 2ip.io. Результаты отображаются только локально; сохранение на 2ip.io не выполняется. Сервер может отказать внешнему клиенту, либо изменить протокол.</p></details>
-  <div class="speed-provider-footer"><span>Источник серверов: 2ip.io · обновление онлайн или импорт HTML/ZIP</span><a href="https://2ip.io/ru/speed/" target="_blank" rel="noopener noreferrer">Полный тест на 2ip.io <span data-icon="external"></span></a></div>
+  <div class="speed-activity" aria-live="polite"><div class="speed-activity-label"><span id="speed-connect-label">Загрузка серверов…</span><span id="speed-connect-ms">—</span></div><div class="speed-progress-track"><span id="speed-progress"></span></div></div>
+  <div class="speed-controls">
+    <div class="speed-server-heading"><label for="speed-server-select">Сервер 2ip.io</label><button type="button" class="button button-secondary button-sm" data-action="speed-auto-server" id="speed-auto-server" disabled title="Определить геопозицию IP и выбрать ближайшую площадку"><span data-icon="globe"></span> Ближайший по IP</button></div>
+    <div class="speed-controls-row"><select class="select" id="speed-server-select" aria-label="Сервер тестирования скорости 2ip.io"><option value="">Загрузка серверов…</option></select><button class="button button-primary" id="speed-check-server" data-action="speed-check" type="button"><span data-icon="activity"></span> Начать тест</button></div>
+    <p id="speed-server-update" class="speed-server-updated" role="status">Используется локальный каталог; автоматического обновления нет.</p>
+    <p id="speed-geolocation-status" class="speed-location-status" role="status" aria-live="polite">Определение ближайшего сервера по IP…</p>
+    <p id="speed-geolocation-error" class="speed-location-error" role="alert" hidden></p>
+  </div>
+  <details class="speed-inline-info" id="speed-api-note"><summary><span data-icon="info"></span> Как выполняется измерение?</summary><p>Геолокация внешнего IP получается сервером Python через официальный API 2ip.io; токен не передаётся браузеру. Площадки берутся из локального каталога без автообновлений. Выбор основан на расстоянии между географическими координатами и не гарантирует минимальную задержку. Тест использует недокументированный WebSocket-протокол 2ip.io, сервер может отклонить соединение.</p></details>
+  <div class="speed-provider-footer"><span>2ip.io · статический каталог 227 площадок · геолокация через 2ip API</span><a href="https://2ip.io/ru/speed/" target="_blank" rel="noopener noreferrer">Открыть 2ip.io <span data-icon="external"></span></a></div>
 </section>
 <section class="panel speed-router-panel" id="speed-router-panel" aria-label="Маршрутизатор">
   <div class="speed-section-bar"><div class="speed-provider"><span class="router-provider-mark" data-icon="router"></span><div><strong>Локальная сеть</strong><small>Задержка до Wi‑Fi-роутера</small></div></div><button class="button button-secondary button-sm" data-action="ping-router" id="router-ping-button" type="button"><span data-icon="refresh"></span> Проверить</button></div>
@@ -183,7 +186,7 @@
 <div class="panel-heading"><div><div class="eyebrow">РЕЖИМ РАБОТЫ</div><h2>Источник данных</h2></div></div>
 <div class="setting-row"><div><h3>Демонстрационные данные</h3><p>Пример интерфейса без доступа к Wi-Fi. Все показатели помечены как тестовые.</p></div><button class="button button-secondary" data-action="demo-toggle" id="demo-button">Включить демо</button></div>
 <div class="divider-soft"></div>
-<div class="privacy-caption"><span data-icon="lock"></span> Результаты сканирования не отправляются разработчику. Веб-сервер доступен только по адресу 127.0.0.1. Тест 2ip.io выполняется только по вашему нажатию кнопки и передаёт измерительный трафик выбранному серверу.</div>
+<div class="privacy-caption"><span data-icon="lock"></span> Результаты сканирования не отправляются разработчику. Веб-сервер доступен только по адресу 127.0.0.1. Тест скорости запускается только по вашему нажатию кнопки и передаёт измерительный трафик выбранному серверу 2ip.io.</div>
 </div>
 </div>
 </section>

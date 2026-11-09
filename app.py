@@ -24,7 +24,7 @@ import webbrowser
 import native_wifi
 import adapter_support
 import router_miwifi
-import speed_platforms
+import twoip_location
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -33,7 +33,7 @@ WEB = ROOT / 'web'
 DATA = ROOT / 'data'
 DATA.mkdir(exist_ok=True)
 LOCK = threading.Lock()
-APP_VERSION = '1.8.2'
+APP_VERSION = '1.9.1'
 PLATFORM = 'windows' if sys.platform.startswith('win') else 'macos' if sys.platform == 'darwin' else 'linux'
 MAC_RE = re.compile(r'(?i)\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b')
 IP_RE = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b')
@@ -726,7 +726,7 @@ def write_json(file, payload):
 
 
 ROUTER_SESSION = router_miwifi.RouterSession()
-SPEED_PLATFORMS = speed_platforms.SpeedPlatforms(WEB / '2ip-servers.json', DATA / 'speed_servers_cache.json')
+TWOIP_GEO = twoip_location.GeoLocator(WEB / '2ip-servers.json', DATA / '2ip_api_token.txt')
 
 
 def router_state():
@@ -762,7 +762,7 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
-    server_version = 'WiFiAnalyzerPC/1.8.2'
+    server_version = 'WiFiAnalyzerPC/1.9.0'
     def log_message(self, fmt, *args):
         if not (self.path.startswith('/api/snapshot') or self.path.startswith('/api/live')):
             print('[HTTP]', fmt % args)
@@ -774,7 +774,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
-        self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' wss://*.2ipcore.com:* wss://speedtest-2ip.kovrov.net:8001 wss://2ip.nadym.tv:8001; base-uri 'none'; form-action 'none'")
+        self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self'; connect-src 'self' https: wss://*.2ipcore.com:* wss://speedtest-2ip.kovrov.net:8001 wss://2ip.nadym.tv:8001; base-uri 'none'; form-action 'none'")
         self.end_headers()
         self.wfile.write(body)
 
@@ -784,11 +784,12 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == '/api/snapshot': return self.send(200, SCAN_CACHE.get())
             if path == '/api/live': return self.send(200, live_signal(SCAN_CACHE.adapter_id))
-            if path == '/api/speed/servers/diagnostics':
-                return self.send(200, SPEED_PLATFORMS.diagnostics())
-            if path == '/api/speed/servers':
+            if path == '/api/speed/geolocation':
                 refresh = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get('refresh', ['0'])[0] == '1'
-                return self.send(200, SPEED_PLATFORMS.get(force=refresh))
+                try: return self.send(200, TWOIP_GEO.nearest(refresh=refresh))
+                except (ValueError, RuntimeError, OSError) as exc: return self.send(503, {'error': str(exc)})
+            if path == '/api/speed/servers':
+                return self.send(200, TWOIP_GEO.catalog())
             if path == '/api/adapters':
                 return self.send(200, {'adapters': wifi_sources(), 'selected': SCAN_CACHE.adapter_id})
             if path == '/api/devices': return self.send(200, scan_devices())
@@ -802,7 +803,7 @@ class Handler(BaseHTTPRequestHandler):
                                       'source': 'router'})
             if path == '/api/settings': return self.send(200, read_json(DATA / 'settings.json', {'aliases': {}, 'refresh_seconds': 4, 'min_signal': -100, 'hidden': True, 'adapter_id': None}))
             if path == '/api/health': return self.send(200, {'ok': True, 'platform': PLATFORM, 'version': APP_VERSION})
-            files = {'/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css', '/original.css': 'original.css', '/material.css': 'material.css', '/speed-custom.css': 'speed-custom.css', '/router.css': 'router.css', '/2ip-servers.json': '2ip-servers.json'}
+            files = {'/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css', '/original.css': 'original.css', '/material.css': 'material.css', '/speed-custom.css': 'speed-custom.css', '/router.css': 'router.css', '/2ip-servers.json': '2ip-servers.json', }
             if path in files:
                 filename = WEB / files[path]
                 if not filename.is_file(): return self.send(404, {'error': 'Файл не найден'})
@@ -826,18 +827,6 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         # No network-wide listener; routes are reachable only from localhost.
         try:
-            if path == '/api/speed/servers/import':
-                size_text = self.headers.get('Content-Length', '')
-                try: length = int(size_text)
-                except (ValueError, TypeError): return self.send(400, {'error': 'Не указан размер файла'})
-                if not 0 < length <= speed_platforms.MAX_UPLOAD:
-                    return self.send(413, {'error': 'HTML/ZIP не должен превышать 4 МБ'})
-                filename = urllib.parse.unquote(self.headers.get('X-Import-Filename', '2ip.zip'))[:120]
-                if not filename.lower().endswith(('.zip', '.html', '.htm')):
-                    return self.send(400, {'error': 'Нужен ZIP или HTML'})
-                try: result = SPEED_PLATFORMS.import_file(self.rfile.read(length), filename)
-                except (ValueError, OSError) as exc: return self.send(400, {'error': str(exc)})
-                return self.send(200, result)
             if path == '/api/snapshot/refresh':
                 SCAN_CACHE.request_refresh()
                 return self.send(200, {'queued': True})

@@ -429,7 +429,7 @@ function changePage(page){
   $('view-'+page)?.setAttribute('data-active','1');
   if(page==='signal') renderSignalSelect();
   if(page==='settings') {fillSettingsForm();loadAdapters();}
-  if(page==='speed') { measureRouterPing(); if(!state.speedServers.length || Date.now()-state.speedServersLastCheck>30*60*1000)load2ipServers(); }
+  if(page==='speed') { measureRouterPing(); if(!state.speedServers.length)load2ipServers(); }
   if(page==='router') loadRouterSession();
   if(location.hash!=='#'+page) history.replaceState(null,'','#'+page);
   renderAll();window.scrollTo({top:0,behavior:'instant'});
@@ -544,8 +544,7 @@ function startTimer(){
   if(state.liveTimer)clearInterval(state.liveTimer);
   state.intervalId=setInterval(()=>{if(!document.hidden)scan();},950);
   state.liveTimer=setInterval(live,1000);
-  if(state.speedServersTimer)clearInterval(state.speedServersTimer);
-  state.speedServersTimer=setInterval(()=>{if(!document.hidden && state.page==='speed'&&!twoIpTest.running)load2ipServers();},30*60*1000);
+  // 2ip server list is static: no periodic web refresh.
   if(state.pingTimer)clearInterval(state.pingTimer);
   state.pingTimer=setInterval(()=>{if(state.page==='speed'&&!document.hidden)measureRouterPing();},3000);
 }
@@ -616,119 +615,67 @@ function switchSpeedTab(tab){
     btn.setAttribute('aria-pressed',String(selected));
   });
 }
-function speedDiagPretty(diag){
-  if(!diag)return 'Для этого запуска подробных данных пока нет. Нажмите «Обновить список».\n';
-  return [
-    'Время (UTC): '+(diag.timestamp||'—'),
-    'Операция: '+(diag.operation||'—'),
-    'Результат: '+(diag.status||'—'),
-    'Этап: '+(diag.stage||'—'),
-    'URL: '+(diag.endpoint||'https://2ip.io/ru/speed/'),
-    'Тип ошибки: '+(diag.error_code||'—'),
-    'Исключение Python: '+(diag.exception_type||'—'),
-    'HTTP-статус: '+(diag.http_status??'—'),
-    'HTTPS-прокси: '+(diag.proxy_configured===true?'настроен':diag.proxy_configured===false?'не обнаружен':'—'),
-    'Content-Type: '+(diag.content_type||'—'),
-    'Размер ответа: '+(diag.bytes_received??'—')+' байт',
-    'Время запроса: '+(diag.duration_ms??'—')+' мс',
-    'Сообщение: '+(diag.error_message||'—'),
-    'Причина / рекомендация: '+(diag.hint||'—'),
-    'Резервный источник: '+(diag.fallback_source||'—'),
-    'Резервных серверов: '+(diag.fallback_servers??'—'),
-    'Получено серверов: '+(diag.server_count??'—')
-  ].join('\n');
-}
-function showSpeedUpdateError(diag, fallback){
-  const el=$('speed-update-error');if(!el)return;
-  if(!diag||diag.status!=='failed'){el.hidden=true;el.textContent='';return;}
-  el.hidden=false;
-  const http=diag.http_status?' · HTTP '+diag.http_status:'';
-  el.textContent='Онлайн-обновление не выполнено: '+(diag.error_code||'ERROR')+http+' · '+(diag.error_message||'Ошибка запроса')+'. '+(diag.hint||'')+' Используется: '+fallback+'.';
-}
-let speedDiagnosticsText='';
-async function refreshSpeedDiagnostics(){
-  const out=$('speed-diagnostics-log');if(!out)return;
+let twoIpGeoBusy=false;
+let twoIpGeoDistances={};
+async function choose2ipByIp(refresh=false){
+  if(twoIpGeoBusy||twoIpTest.running)return;
+  const button=$('speed-auto-server'), info=$('speed-geolocation-status'), err=$('speed-geolocation-error'), select=$('speed-server-select');
+  twoIpGeoBusy=true; if(button)button.disabled=true;
+  if(info)info.textContent='Определяем внешний IP через 2ip API…';
+  if(err){err.hidden=true;err.textContent='';}
   try{
-    const data=await api('/api/speed/servers/diagnostics',{timeout:5000});
-    const entries=(data.entries||[]).slice(-30).reverse();
-    speedDiagnosticsText=entries.length?entries.map((e,i)=>'#'+(entries.length-i)+' · '+speedDiagPretty(e)).join('\n\n'+'─'.repeat(34)+'\n\n'):'Журнал пока пуст. Нажмите «Обновить список».';
-    out.textContent=speedDiagnosticsText;
-    $('speed-diagnostics-path').textContent='Локальный журнал: '+(data.log_file||'data/speed_servers.log')+' · '+(data.count||0)+' записей';
+    const result=await api('/api/speed/geolocation'+(refresh?'?refresh=1':''),{timeout:12500});
+    if(!result.nearest_id||!result.location||!Array.isArray(result.ranked))throw Error('API не вернул подходящую площадку');
+    const chosen=state.speedServers.find(s=>s.id===String(result.nearest_id));
+    if(!chosen)throw Error('Ближайший сервер отсутствует в локальном каталоге');
+    twoIpGeoDistances=Object.fromEntries(result.ranked.map(s=>[String(s.id),Number(s.distance_km)]));
+    // Sort by geographic distance; keep selection if manually changed while request ran.
+    const old=select.value;
+    state.speedServers.sort((a,b)=>(twoIpGeoDistances[a.id]??Infinity)-(twoIpGeoDistances[b.id]??Infinity));
+    render2ipServerOptions(old);
+    if(!twoIpTest.running)select.value=chosen.id;
+    const distance=twoIpGeoDistances[chosen.id];
+    info.textContent=`IP ${result.location.ip||'неизвестен'} · ${result.location.city||result.location.country||'геопозиция получена'} · ближайший: ${chosen.city} (${distance.toLocaleString('ru-RU')} км)`;
+    if(!twoIpTest.running)$('speed-connect-label').textContent='Выбран ближайший по IP сервер. Можно начать тест или изменить площадку вручную.';
   }catch(e){
-    speedDiagnosticsText='Не удалось открыть локальный журнал: '+e.message;
-    out.textContent=speedDiagnosticsText;
+    if(info)info.textContent='Автоматический выбор недоступен — выберите сервер вручную.';
+    if(err){err.hidden=false;err.textContent='Геолокация: '+e.message;}
+  }finally{twoIpGeoBusy=false;if(button)button.disabled=false;}
+}
+function render2ipServerOptions(existing=''){
+  const select=$('speed-server-select');if(!select)return;
+  select.replaceChildren();
+  const prompt=document.createElement('option');prompt.value='';prompt.textContent='Выберите сервер';select.append(prompt);
+  for(const server of state.speedServers){
+    const option=document.createElement('option');option.value=String(server.id);
+    const distance=twoIpGeoDistances[server.id];
+    option.textContent=server.city+' · '+server.name+(Number.isFinite(distance)?' · '+Math.round(distance)+' км':'');
+    select.append(option);
   }
+  if(existing && state.speedServers.some(s=>s.id===existing))select.value=existing;
 }
-async function copySpeedDiagnostics(){
-  if(!speedDiagnosticsText)await refreshSpeedDiagnostics();
-  try{await navigator.clipboard.writeText(speedDiagnosticsText);toast('Журнал скопирован');}
-  catch(e){toast('Не удалось скопировать. Используйте «Скачать .log».',true);}
-}
-async function downloadSpeedDiagnostics(){
-  if(!speedDiagnosticsText)await refreshSpeedDiagnostics();
-  const blob=new Blob([speedDiagnosticsText],{type:'text/plain;charset=utf-8'});
-  const url=URL.createObjectURL(blob);
-  const link=document.createElement('a');link.href=url;link.download='wifi-analyzer-2ip-diagnostics.log';
-  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-async function load2ipServers(force=false){
-  const select=$('speed-server-select'),btn=$('speed-refresh-servers'),status=$('speed-server-update');
+async function load2ipServers(){
+  const status=$('speed-server-update'), select=$('speed-server-select');
   if(!select||state.speedServersLoading)return;
-  if(twoIpTest.running){if(force)toast('Остановите измерение перед обновлением списка',true);return;}
   state.speedServersLoading=true;
-  if(btn)btn.disabled=true;
-  if(status)status.textContent='Обновляем список серверов 2ip.io…';
-  $('speed-update-error').hidden=true;
-  const existing=select.value||storageGet('localStorage','wifi-speed-server');
-  try {
-    const result=await api('/api/speed/servers'+(force?'?refresh=1':''),{timeout:16000});
-    const platforms=Array.isArray(result.servers)?result.servers:[];
+  try{
+    const result=await api('/api/speed/servers',{timeout:5000});
     const allowed=/^wss:\/\/server-(\d+)\.2ipcore\.com:(\d{2,5})\/ws$/i;
     const partner={'520':'wss://speedtest-2ip.kovrov.net:8001/ws','695':'wss://2ip.nadym.tv:8001/ws'};
-    state.speedServers=platforms.filter(s=>{if(typeof s.url!=='string')return false;const m=allowed.exec(s.url);return (m&&String(s.id)===m[1]&&Number(m[2])>=1024&&Number(m[2])<=65535)||partner[String(s.id)]===s.url;});
+    state.speedServers=(result.servers||[]).filter(s=>{if(typeof s.url!=='string')return false;const m=allowed.exec(s.url);return (m&&String(s.id)===m[1]&&+m[2]>=1024&&+m[2]<=65535)||partner[String(s.id)]===s.url;});
+    if(!state.speedServers.length)throw Error('Каталог пуст');
     state.speedServers.sort((a,b)=>String(a.city).localeCompare(String(b.city),'ru'));
-    if(!state.speedServers.length)throw Error('Список доступных площадок пуст');
-    state.speedServersMeta=result;
-    state.speedServersLastCheck=Date.now();
-    const options=state.speedServers.map(s=>`<option value="${esc(s.id)}">${esc(s.city)} · ${esc(s.name)}</option>`).join('');
-    select.innerHTML=options;
-    const selection=existing&&state.speedServers.some(s=>s.id===existing)?existing:state.speedServers[0].id;
-    select.value=selection;
-    if(!twoIpTest?.running && selection!==existing) storageSet('localStorage','wifi-speed-server',selection);
-    const source={live:'С сайта 2ip.io (онлайн)',cache:'Сохранённый результат онлайн-обновления',import:'Импорт из сохранённой копии',snapshot:'Снимок страницы 2ip.io (офлайн)',fallback:'Резервный список'}[result.source]||'Неизвестный источник';
-    const age=result.updated_at?' · '+dt(result.updated_at):'';
-    if(status){status.textContent=`${source} · ${state.speedServers.length} серверов${age}${result.error?' · Ошибка обновления (подробности ниже)':''}`;status.title=result.error||'';}
-    showSpeedUpdateError(result.diagnostic,source);
-    await refreshSpeedDiagnostics();
-    if(!twoIpTest.running)$('speed-connect-label').textContent='Готово к измерению. Выберите сервер и нажмите «Начать тест».';
-    if(result.error && force)toast('Не удалось обновить 2ip.io: '+(result.diagnostic?.error_code||result.error),true);
+    render2ipServerOptions();
+    $('speed-auto-server').disabled=false;
+    if(status)status.textContent=`Локальный каталог: ${state.speedServers.length} серверов · без обновления`;
+    $('speed-connect-label').textContent='Список загружен. Определяем ближайший сервер…';
+    await choose2ipByIp();
   }catch(e){
-    if(!state.speedServers.length)select.innerHTML='<option value="">Нет доступных площадок</option>';
-    if(status)status.textContent='Ошибка обновления: '+e.message;
-    showSpeedUpdateError({status:'failed',error_code:'LOCAL_API_ERROR',error_message:e.message,hint:'Локальный сервер не ответил. Проверьте запущенный Python-процесс.'},'ранее загруженные данные');
-    await refreshSpeedDiagnostics();
-    if(!twoIpTest.running)$('speed-connect-label').textContent='Не удалось загрузить список серверов 2ip.io';
-  }finally{state.speedServersLoading=false;if(btn)btn.disabled=false;}
-}
-async function import2ipServers(file){
-  if(!file)return;
-  if(twoIpTest.running){toast('Остановите измерение перед импортом',true);return;}
-  if(state.speedServersLoading){toast('Дождитесь завершения загрузки списка',true);return;}
-  if(file.size>4_000_000){toast('Максимальный размер ZIP/HTML — 4 МБ',true);return;}
-  const status=$('speed-server-update');
-  status.textContent='Разбираем сохранённую страницу 2ip.io…';
-  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),20000);
-  try{
-    const response=await fetch('/api/speed/servers/import',{method:'POST',
-      headers:{'Content-Type':'application/octet-stream','X-Import-Filename':encodeURIComponent(file.name)},
-      body:file,cache:'no-store',signal:controller.signal});
-    const result=await response.json();
-    if(!response.ok)throw Error(result.error||'Импорт не выполнен');
-    state.speedServersLastCheck=0;
-    await load2ipServers();
-    toast(`Импортировано ${result.count} площадок из копии 2ip.io`);
-  }catch(err){status.textContent='Ошибка импорта: '+err.message;toast('Импорт серверов: '+err.message,true);}
-  finally{clearTimeout(timer);$('speed-import-file').value='';}
+    if(status)status.textContent='Ошибка загрузки локального каталога: '+e.message;
+    $('speed-auto-server').disabled=true;
+    select.replaceChildren(new Option('Каталог недоступен',''));
+    $('speed-connect-label').textContent='Список серверов недоступен';
+  }finally{state.speedServersLoading=false;}
 }
 function check2ipServer(){
   if(state.wsChecking)return;
@@ -1005,9 +952,7 @@ function bindEvents(){
     const el=ev.target.closest('[data-action]');if(!el)return;
     const action=el.dataset.action;
     if(action==='speed-check')return start2ipSpeedTest();
-    if(action==='speed-refresh-servers')return load2ipServers(true);
-    if(action==='speed-copy-log')return copySpeedDiagnostics();
-    if(action==='speed-download-log')return downloadSpeedDiagnostics();
+    if(action==='speed-auto-server')return choose2ipByIp(true);
     if(action==='scan')return forceScan();
     if(action==='toggle-menu'){const on=$('sidebar').classList.toggle('open');document.body.classList.toggle('drawer-open',on);return;}
     if(action==='notice-close')return notice('');
@@ -1045,9 +990,9 @@ function bindEvents(){
   $('network-sort').addEventListener('change',e=>{state.networkSort=e.target.value;renderNetworks();});
   $('signal-ap').addEventListener('change',e=>{state.selectedAP=e.target.value;renderSignal();});
   $('adapter-select').addEventListener('change',e=>setAdapter(e.target.value));
-  $('speed-server-select').addEventListener('change',e=>storageSet('localStorage','wifi-speed-server',e.target.value));
-  $('speed-import-file').addEventListener('change',e=>import2ipServers(e.target.files?.[0]));
-  $('speed-diagnostics').addEventListener('toggle',e=>{if(e.target.open)refreshSpeedDiagnostics();});
+  $('speed-server-select').addEventListener('change',e=>{const el=$('speed-geolocation-status');if(el&&e.isTrusted)el.textContent='Сервер выбран вручную: '+(e.target.selectedOptions[0]?.textContent||'');});
+
+
   $('alias-modal').addEventListener('click',e=>{if(e.target.id==='alias-modal')$('alias-modal').classList.add('hidden');});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('alias-modal').classList.add('hidden');$('sidebar').classList.remove('open');document.body.classList.remove('drawer-open');}});
 }
