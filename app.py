@@ -23,6 +23,7 @@ import urllib.request
 import webbrowser
 import native_wifi
 import adapter_support
+import router_miwifi
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -31,7 +32,7 @@ WEB = ROOT / 'web'
 DATA = ROOT / 'data'
 DATA.mkdir(exist_ok=True)
 LOCK = threading.Lock()
-APP_VERSION = '1.5.0'
+APP_VERSION = '1.7.0'
 PLATFORM = 'windows' if sys.platform.startswith('win') else 'macos' if sys.platform == 'darwin' else 'linux'
 MAC_RE = re.compile(r'(?i)\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b')
 IP_RE = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b')
@@ -134,50 +135,20 @@ def adapter_addresses(adapter_id=None):
             'gateway': None if adapter_id else gateway(), 'interface': None, 'adapter_id': adapter_id}
 
 
+SCAN_META = threading.local()
+
+
 def windows_scan(adapter_id=None):
-    args = ['netsh', 'wlan', 'show', 'networks', 'mode=bssid']
-    if adapter_id:
-        adapter = selected_adapter(adapter_id)
-        if not adapter:
-            return [], 'Выбранный Wi-Fi-адаптер не найден.'
-        args.append('interface=' + (adapter.get('interface_name') or adapter['name']))
-    raw, rc = command(args, timeout=18)
-    if rc or not raw:
-        return [], 'Windows не предоставила список сетей. Проверьте, включён ли Wi-Fi.'
-    networks, ssid, sec, radio, bssid, signal, channel, band_hint = [], None, '', '', None, None, None, None
-    def commit():
-        if bssid:
-            networks.append(normalize_network(ssid, bssid, signal, channel, security=sec, radio=radio, estimated=True, band_hint=band_hint))
-    for line in raw.splitlines():
-        line = line.strip()
-        m = re.match(r'(?i)^SSID\s+\d+\s*:\s*(.*)$', line)
-        if m:
-            commit(); ssid, sec, radio, bssid, signal, channel, band_hint = m.group(1).strip(), '', '', None, None, None, None
-            continue
-        m = re.match(r'(?i)^BSSID\s+\d+\s*:\s*([0-9a-f:-]{17})', line)
-        if m:
-            commit(); bssid, signal, channel, radio, band_hint = m.group(1), None, None, '', None
-            continue
-        if ':' not in line:
-            continue
-        k, value = line.split(':', 1)
-        key = k.strip().lower(); value = value.strip()
-        if any(x in key for x in ('authentication', 'аутентификац', 'проверка подлинности', 'authentifizierung', 'autenticación', 'authentification')):
-            sec = value
-        elif any(x in key for x in ('signal', 'сигнал', 'señal')):
-            hit = re.search(r'\d+', value)
-            signal = int(hit.group()) if hit else None
-        elif any(x in key for x in ('channel', 'канал', 'kanal', 'canal')):
-            hit = re.search(r'\d+', value)
-            channel = int(hit.group()) if hit else None
-        elif any(x in key for x in ('band', 'диапазон', 'frequenzband')):
-            if '6' in value: band_hint = '6 GHz'
-            elif '5' in value: band_hint = '5 GHz'
-            elif '2.4' in value or '2,4' in value: band_hint = '2.4 GHz'
-        elif any(x in key for x in ('radio type', 'радиотип', 'тип радиомодуля', 'funktyp', 'radio')):
-            radio = value
-    commit()
-    return networks, None if networks else 'Сети не обнаружены. Проверьте доступ к беспроводному адаптеру.'
+    """Active Native Wi-Fi RF scan; netsh is never used for Wi-Fi enumeration."""
+    result = native_wifi.active_scan(adapter_id, timeout=5)
+    SCAN_META.last = {k: result.get(k) for k in ('status', 'driver_scan_completed', 'error')}
+    nets = []
+    for item in result['networks']:
+        net = normalize_network(item['ssid'], item['bssid'], item['dbm'], item['channel'],
+                                item['frequency'], security=item.get('security',''), estimated=False)
+        net['adapter_id'] = item.get('adapter_id')
+        nets.append(net)
+    return nets, result.get('error')
 
 
 def split_nmcli(line):
@@ -238,21 +209,6 @@ def mac_scan(adapter_id=None):
 def get_scan(adapter_id=None):
     fn = {'windows': windows_scan, 'linux': linux_scan, 'macos': mac_scan}[PLATFORM]
     networks, error = fn(adapter_id) if adapter_id else fn()
-    if PLATFORM == 'windows':
-        # Native WLAN provides true BSS RSSI where the adapter permits it.
-        native = native_wifi.read_bss(adapter_id) if adapter_id else native_wifi.read_bss()
-        existing = {n['bssid']: n for n in networks}
-        for item in native:
-            bssid = item['bssid']
-            if bssid in existing:
-                existing[bssid].update({k: item[k] for k in ('dbm','estimated','frequency','channel')})
-                existing[bssid]['band'] = band_for(item['frequency'],item['channel'])
-            else:
-                n = normalize_network(item['ssid'], bssid, item['dbm'],
-                                      item['channel'], item['frequency'], estimated=False)
-                n['adapter_id'] = item.get('adapter_id')
-                networks.append(n)
-        if networks: error = None
     # Some adapters return multiple records of the same BSSID.
     seen = {}
     for n in networks:
@@ -358,26 +314,17 @@ def details(networks, adapter_id=None):
               'interface': addr['interface'], 'adapter_id': addr['adapter_id'],
               'link_tx_mbps': None, 'link_rx_mbps': None}
     if PLATFORM == 'windows':
-        raw, _ = command(['netsh', 'wlan', 'show', 'interfaces'], timeout=6)
-        blocks = parse_windows_interfaces(raw)
-        if adapter_id:
-            block = next((b for b in blocks if b.get('guid') == adapter_support.normalize_guid(adapter_id)
-                          or b.get('name','').casefold() == (addr['interface'] or '').casefold()), None)
+        link = native_wifi.current_connection(adapter_id)
+        if link:
+            result['link_rx_mbps'] = link.get('link_rx_mbps')
+            result['link_tx_mbps'] = link.get('link_tx_mbps')
+            match = next((n for n in networks if n['bssid'].lower() == link['bssid'].lower()), None)
+            current = match.copy() if match else normalize_network(link['ssid'], link['bssid'],
+                link.get('dbm', dbm_from_percent(link['signal_percent'])), None, estimated='dbm' not in link)
+            if 'dbm' in link: current['dbm'] = link['dbm']; current['estimated'] = False
+            current['connected'] = True
+            result['connected'] = current
         else:
-            block = next((b for b in blocks if b.get('bssid')),None)
-        if block:
-            result['interface'] = block.get('name') or result['interface']
-            result['link_tx_mbps'] = block.get('tx')
-            result['link_rx_mbps'] = block.get('rx')
-            bssid = block.get('bssid')
-            if bssid:
-                matching = next((n for n in networks if n['bssid'].lower() == bssid.lower()),None)
-                connected = matching.copy() if matching else normalize_network(block.get('ssid'), bssid, block.get('signal'), block.get('channel'), active=True, estimated=True)
-                connected['connected'] = True
-                result['connected'] = connected
-            else:
-                result['connected'] = None
-        elif adapter_id:
             result['connected'] = None
     elif PLATFORM == 'linux':
         iface = addr['interface']
@@ -433,8 +380,12 @@ def snapshot(adapter_id=None):
     started = time.monotonic()
     nets, error = get_scan(adapter_id) if adapter_id else get_scan()
     info = details(nets, adapter_id)
+    scan_meta = getattr(SCAN_META, 'last', {}) if PLATFORM == 'windows' else {}
     return {'timestamp': datetime.now(timezone.utc).isoformat(), 'platform': PLATFORM, 'version': APP_VERSION,
             'networks': nets, 'info': info, 'channel_scores': channel_scores(nets, info['connected']),
+            'scan_source': 'native-wifi' if PLATFORM == 'windows' else PLATFORM,
+            'scan_status': scan_meta.get('status', 'completed'),
+            'driver_scan_completed': scan_meta.get('driver_scan_completed', PLATFORM != 'windows'),
             'scan_ms': round((time.monotonic() - started) * 1000), 'error': error}
 
 
@@ -481,12 +432,13 @@ class ScanCache:
             latest = self.latest.copy() if self.latest is not None else {
                 'timestamp': None, 'platform': PLATFORM, 'version': APP_VERSION,
                 'networks': [], 'info': {'connected': None}, 'channel_scores': {},
-                'scan_ms': 0, 'error': None}
+                'scan_ms': 0, 'scan_source': 'native-wifi' if PLATFORM == 'windows' else PLATFORM,
+                'scan_status': 'waiting', 'driver_scan_completed': False, 'error': None}
             latest['adapter_id'] = self.adapter_id
             latest['scan_in_progress'] = self.scanning or self.latest is None
             latest['refresh_seconds'] = self.interval
             latest['age_seconds'] = (max(0, round(time.time() - self.completed_at, 2))
-                                     if self.latest is not None else None)
+                                     if self.latest is not None and self.completed_at else None)
             return latest
 
     def _run(self):
@@ -508,11 +460,14 @@ class ScanCache:
                     self.scanning = False
                     continue
                 # Keep last successful scan if a transient call fails.
-                if fresh['networks'] or self.latest is None:
+                if fresh.get('driver_scan_completed', True) or self.latest is None:
                     self.latest = fresh
+                    if fresh.get('driver_scan_completed', True): self.completed_at = time.time()
                 elif fresh.get('error'):
-                    self.latest = {**self.latest, 'error': fresh['error']}
-                self.completed_at = time.time()
+                    self.latest = {**self.latest, 'error': fresh['error'],
+                                   'scan_status': fresh.get('scan_status'),
+                                   'driver_scan_completed': False}
+                # Preserve timestamp of last confirmed scan on failure.
                 self.scanning = False
                 delay = self.interval
             self.wake.wait(delay)
@@ -527,29 +482,18 @@ def live_signal(adapter_id=None):
     value = {'timestamp': datetime.now(timezone.utc).isoformat(),
              'connected': None, 'estimated': PLATFORM == 'windows'}
     if PLATFORM == 'windows':
-        raw, rc = command(['netsh', 'wlan', 'show', 'interfaces'], timeout=5)
-        if rc: return value
-        found = {}
-        blocks = parse_windows_interfaces(raw)
-        if adapter_id:
-            adapter = selected_adapter(adapter_id)
-            selected = next((b for b in blocks if b.get('guid') == adapter_support.normalize_guid(adapter_id)
-                             or (adapter and b.get('name','').casefold()==(adapter.get('interface_name') or adapter['name']).casefold())), None)
-        else:
-            selected = next((b for b in blocks if b.get('bssid')),None)
-        if not selected: return value
-        found.update({'ssid':selected.get('ssid'), 'bssid':selected.get('bssid'),
-                      'dbm':dbm_from_percent(selected['signal']) if 'signal' in selected else None,
-                      'channel':selected.get('channel')})
-        if found.get('bssid'):
-            value['connected'] = found
-        bss = native_wifi.read_bss(adapter_id) if adapter_id else native_wifi.read_bss()
-        if bss:
-            value['network_updates'] = bss
-            match = next((n for n in bss if n['bssid'] == found.get('bssid')), None)
-            if match and value['connected']:
-                value['connected'].update({'dbm': match['dbm'], 'channel': match['channel']})
-                value['estimated'] = False
+        link = native_wifi.current_connection(adapter_id)
+        if link:
+            current = {'ssid':link['ssid'], 'bssid':link['bssid'],
+                'dbm':link.get('dbm', dbm_from_percent(link['signal_percent']))}
+            value['connected'] = current
+            value['estimated'] = 'dbm' not in link
+            # Per-BSSID BSS values are the most recent observations, not active RF scans.
+            bss = native_wifi.read_bss(adapter_id)
+            if bss:
+                value['network_updates'] = bss
+                match = next((n for n in bss if n['bssid'] == current['bssid']), None)
+                if match: current.update({'dbm': match['dbm'], 'channel': match['channel']});value['estimated'] = False
     elif PLATFORM == 'linux' and shutil.which('iw'):
         raw, rc = command(['nmcli', '-t', '-f', 'DEVICE,TYPE,STATE', 'dev', 'status'], timeout=4)
         iface = adapter_id or next((v[0] for line in raw.splitlines() if len(v := split_nmcli(line)) >= 3 and v[1] == 'wifi' and v[2].startswith('connected')), None)
@@ -587,6 +531,27 @@ def arp_entries():
     return entries
 
 
+def identify_lan_device(dev, gateway=None):
+    """Attach OUI vendor; classify as router only with gateway or explicit local evidence."""
+    mac = str(dev.get('mac') or '').upper().replace('-', ':')
+    identified = dict(dev)
+    vendor = adapter_support.vendor_from_mac(mac)
+    if vendor:
+        identified['vendor'] = vendor
+    if identified.get('ip') == gateway:
+        identified['type'] = 'Роутер'
+    hints = read_json(ROOT / 'known_devices.json', {})
+    if isinstance(hints, dict):
+        hint = hints.get(mac)
+        if isinstance(hint, dict):
+            identified['name'] = str(hint.get('name') or '')[:80]
+            identified['vendor'] = str(hint.get('vendor') or vendor or '')[:80]
+            identified['source'] = 'Локальная база известных устройств'
+            if hint.get('type') == 'Mesh-узел' and identified.get('ip') != gateway:
+                identified['type'] = 'Mesh-узел'
+    return identified
+
+
 def scan_devices(active=False):
     addresses = adapter_addresses(SCAN_CACHE.adapter_id)
     info_ip = addresses['ip']
@@ -616,7 +581,7 @@ def scan_devices(active=False):
     for dev in devices.values():
         if subnet and ipaddress.ip_address(dev['ip']) not in subnet:
             continue
-        if dev['ip'] == gw: dev['type'] = 'Роутер'
+        dev = identify_lan_device(dev, gw)
         if dev['ip'] == info_ip: dev['type'] = 'Этот компьютер'
         filtered.append(dev)
     if info_ip and info_ip not in devices:
@@ -693,6 +658,30 @@ def write_json(file, payload):
     tmp.replace(file)
 
 
+
+ROUTER_SESSION = router_miwifi.RouterSession()
+
+
+def router_state():
+    info = ROUTER_SESSION.status()
+    addresses = adapter_addresses(SCAN_CACHE.adapter_id)
+    return {**info, 'suggested_ip': addresses.get('gateway'), 'local_ip': addresses.get('ip')}
+
+
+def router_read_devices():
+    payload = ROUTER_SESSION.api('misystem/devicelist')
+    devices = router_miwifi.parse_clients(payload)
+    # Names/OUI aliases from the local database are supplementary, not router claims.
+    return {'devices': [identify_lan_device(d) for d in devices], 'source': 'router',
+            'timestamp': datetime.now(timezone.utc).isoformat()}
+
+
+def router_scan_wifi():
+    payload = ROUTER_SESSION.api('xqnetwork/wifi_list')
+    return {'networks': router_miwifi.parse_wifi_scan(payload), 'source': 'router',
+            'timestamp': datetime.now(timezone.utc).isoformat(),
+            'note': 'Результат API роутера, не ПК. Полнота списка зависит от прошивки.'}
+
 class Handler(BaseHTTPRequestHandler):
     def trusted_request(self):
         host = self.headers.get('Host', '')
@@ -706,7 +695,7 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
-    server_version = 'WiFiAnalyzerPC/1.5'
+    server_version = 'WiFiAnalyzerPC/1.7'
     def log_message(self, fmt, *args):
         if not (self.path.startswith('/api/snapshot') or self.path.startswith('/api/live')):
             print('[HTTP]', fmt % args)
@@ -731,9 +720,17 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/adapters':
                 return self.send(200, {'adapters': wifi_adapters(), 'selected': SCAN_CACHE.adapter_id})
             if path == '/api/devices': return self.send(200, scan_devices())
+            if path == '/api/router/session': return self.send(200, router_state())
+            if path == '/api/router/devices': return self.send(200, router_read_devices())
+            if path == '/api/router/mesh':
+                return self.send(200, {'nodes': router_miwifi.parse_mesh_topology(ROUTER_SESSION.api('misystem/topo_graph')),
+                                      'source': 'router', 'timestamp': datetime.now(timezone.utc).isoformat()})
+            if path == '/api/router/radios':
+                return self.send(200, {'radios': router_miwifi.parse_router_radios(ROUTER_SESSION.api('xqnetwork/wifi_detail_all')),
+                                      'source': 'router'})
             if path == '/api/settings': return self.send(200, read_json(DATA / 'settings.json', {'aliases': {}, 'refresh_seconds': 4, 'min_signal': -100, 'hidden': True, 'adapter_id': None}))
             if path == '/api/health': return self.send(200, {'ok': True, 'platform': PLATFORM, 'version': APP_VERSION})
-            files = {'/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css', '/original.css': 'original.css', '/material.css': 'material.css', '/speed-custom.css': 'speed-custom.css', '/2ip-servers.json': '2ip-servers.json'}
+            files = {'/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css', '/original.css': 'original.css', '/material.css': 'material.css', '/speed-custom.css': 'speed-custom.css', '/router.css': 'router.css', '/2ip-servers.json': '2ip-servers.json'}
             if path in files:
                 filename = WEB / files[path]
                 if not filename.is_file(): return self.send(404, {'error': 'Файл не найден'})
@@ -742,6 +739,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, {'error': 'Неизвестный маршрут'})
         except Exception as exc:
             return self.send(500, {'error': str(exc)})
+
+    def read_body(self, max_bytes=100000):
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+        except ValueError: raise ValueError('Некорректный размер запроса')
+        if length < 1 or length > max_bytes: raise ValueError('Неверный размер запроса')
+        obj = json.loads(self.rfile.read(length))
+        if not isinstance(obj, dict): raise ValueError('Ожидается JSON-объект')
+        return obj
 
     def do_POST(self):
         if not self.trusted_request(): return
@@ -754,6 +760,13 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/devices/scan': return self.send(200, scan_devices(active=True))
             if path == '/api/diagnostics': return self.send(200, diagnostics())
             if path == '/api/router/ping': return self.send(200, router_ping())
+            if path == '/api/router/logout': return self.send(200, ROUTER_SESSION.logout())
+            if path == '/api/router/wifi/scan': return self.send(200, router_scan_wifi())
+            if path == '/api/router/login':
+                obj = self.read_body(max_bytes=2048)
+                addresses = adapter_addresses(SCAN_CACHE.adapter_id)
+                ip = obj.get('ip') or addresses['gateway']
+                return self.send(200, ROUTER_SESSION.login(ip, obj.get('password'), addresses['ip']))
             if path == '/api/settings':
                 length = int(self.headers.get('Content-Length', '0'))
                 if length > 100000: return self.send(413, {'error': 'Размер данных превышен'})

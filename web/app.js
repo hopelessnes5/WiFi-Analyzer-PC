@@ -39,13 +39,14 @@ const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&a
 const fmt = (v, suffix='') => v == null || !Number.isFinite(+v) ? '—' : `${Number(v).toLocaleString('ru-RU', {maximumFractionDigits: 1})}${suffix}`;
 const dt = (v) => { try{return new Date(v).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});}catch{return '—';} };
 const timeOnly = (v) => {try{return new Date(v).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}catch{return '—';}};
-const PAGES = {overview:'Обзор',networks:'Wi-Fi сети',channels:'Анализ каналов',signal:'История сигнала',devices:'Устройства в сети',diagnostics:'Диагностика',speed:'Тест скорости',settings:'Настройки'};
+const PAGES = {overview:'Обзор',networks:'Wi-Fi сети',channels:'Анализ каналов',signal:'История сигнала',devices:'Устройства в сети',diagnostics:'Диагностика',speed:'Тест скорости',router:'Роутер MiWiFi',settings:'Настройки'};
 const state = {
-  page: 'channels', band: '2.4 GHz', snapshot: null, deviceData: null, diagnostics: null,
+  page: 'channels', band: '2.4 GHz', channelRange:'near', snapshot: null, deviceData: null, diagnostics: null,
   adapters: [], routerPing: null, pingBusy:false, demo: storageGet('sessionStorage','wifi-demo') === '1' || new URLSearchParams(location.search).has('demo'),
   settings: {aliases:{}, refresh_seconds:4, min_signal:-100, hidden:true, adapter_id:null},
   history: {}, selectedAP: '', scanBusy:false, liveBusy:false, lastScanStamp:null, busy:{}, intervalId:null, liveTimer:null, toastId:null,
-  search:'', networkBand:'all', networkSort:'signal', speedServers:[], wsChecking:false
+  search:'', networkBand:'all', networkSort:'signal', speedServers:[], wsChecking:false,
+  routerSession:{connected:false},routerWifi:null,routerDevices:null,routerRadios:null,routerMesh:null,routerBusy:{}
 };
 
 async function api(path, opts={}) {
@@ -153,44 +154,58 @@ function renderNetworks(){
   $('network-rows').innerHTML=ns.length?ns.map(n=>`<tr><td><span class="table-ssid" title="${esc(n.ssid)}">${esc(alias(n.ssid))}${n.connected?' <span class="badge green">Подключена</span>':''}</span><span class="table-bssid">${esc(n.bssid)}</span></td><td><div class="dbm-meter" style="justify-content:flex-start">${signalBars(n.dbm)}<span class="signal-value">${fmt(n.dbm)}</span></div>${n.estimated?'<small style="color:#677d97">≈ dBm</small>':'<small style="color:#677d97">dBm</small>'}</td><td><span class="badge">${esc(n.band||'—')}</span></td><td>${esc(n.channel??'—')}</td><td>${badgeSecurity(n.security)}</td><td><div class="table-actions"><button data-action="alias-edit" data-ssid="${encodeURIComponent(n.ssid)}" title="Назначить псевдоним">${icon('pencil')} Имя</button></div></td></tr>`).join(''):`<tr><td colspan="6" class="empty-table">Нет сетей, соответствующих условиям поиска</td></tr>`;
   $('sidebar-count').textContent=networks().length;
 }
-function channelAxis(band,ns){
-  if(band==='2.4 GHz') return {min:2400,max:2490,ticks:[1,3,5,7,9,11,13]};
-  if(band==='5 GHz') return {min:5160,max:5860,ticks:[36,48,64,100,116,132,149,165]};
-  return {min:5940,max:7125,ticks:[1,33,65,97,129,161,193,225]};
+function channelFrequency(band, ch){
+  return band==='6 GHz' ? 5950+ch*5 : band==='2.4 GHz' ? (ch===14?2484:2407+ch*5) : 5000+ch*5;
+}
+function channelAxis(band, ns, mode='near'){
+  const limits=band==='2.4 GHz'?[2400,2490]:band==='5 GHz'?[5160,5860]:[5940,7125];
+  const full=()=>({min:limits[0],max:limits[1],ticks:band==='2.4 GHz'?[1,3,5,7,9,11,13]:band==='5 GHz'?[36,48,64,100,116,132,149,165]:[1,33,65,97,129,161,193,225],focused:false});
+  if(mode==='all'||!ns.length||band==='2.4 GHz')return full();
+  const fs=ns.map(n=>Number(n.frequency)||channelFrequency(band,Number(n.channel))).filter(Number.isFinite);
+  if(!fs.length)return full();
+  const lower=Math.min(...fs.map((f,k)=>f-(Number(ns[k]?.width)||20)/2));
+  const upper=Math.max(...fs.map((f,k)=>f+(Number(ns[k]?.width)||20)/2));
+  const spread=upper-lower;
+  if(spread>260)return full();
+  const margin=Math.max(20,Math.min(52,spread*.55));
+  const min=Math.max(limits[0],Math.floor((lower-margin)/5)*5),max=Math.min(limits[1],Math.ceil((upper+margin)/5)*5);
+  const channels=band==='5 GHz'?[36,40,44,48,52,56,60,64,100,104,108,112,116,120,124,128,132,136,140,144,149,153,157,161,165,169,173,177]:Array.from({length:233},(_,i)=>i+1).filter(n=>n%4===1);
+  const ticks=channels.filter(ch=>{const f=channelFrequency(band,ch);return f>=min&&f<=max;});
+  return {min,max,ticks,focused:true};
 }
 function renderChannelSvg(){
-  const ns=networks().filter(n=>n.band===state.band&&n.channel);
-  const w=1020,h=490,top=32,bottom=45,left=56,right=17,ww=w-left-right,hh=h-top-bottom;
-  const axis=channelAxis(state.band,ns), xf=(f)=>left+(f-axis.min)/(axis.max-axis.min)*ww, yf=(dbm)=>top+Math.min(1,Math.max(0,(-dbm-20)/90))*hh;
-  const levels=[-30,-40,-50,-60,-70,-80,-90,-100];
-  const grid=levels.map(v=>`<line x1="${left}" y1="${yf(v)}" x2="${w-right}" y2="${yf(v)}" stroke="#324050" stroke-opacity=".85"/><text x="${left-11}" y="${yf(v)+4}" fill="#a9bacd" font-size="12" text-anchor="end">${v}</text>`).join('');
-  const ticks=axis.ticks.map(ch=>{const x=xf(state.band==='6 GHz'?5950+ch*5:ch<=14?2407+ch*5:5000+ch*5);return `<line x1="${x}" y1="${top}" x2="${x}" y2="${h-bottom}" stroke="#2c3a49"/><text x="${x}" y="${h-14}" fill="#a9bacd" font-size="12" text-anchor="middle">${ch}</text>`;}).join('');
-  const shapes=ns.slice().sort((a,b)=>(a.dbm??-110)-(b.dbm??-110)).map(n=>{
-    const center=xf(n.frequency||(state.band==='6 GHz'?5950+n.channel*5:n.channel<=14?2407+n.channel*5:5000+n.channel*5));
-    const half=Math.max(11,((n.width|| (state.band==='2.4 GHz'?20:20)) / (axis.max-axis.min))*ww*.45);
-    const val=yf(n.dbm??-95), baseline=yf(-109), c=colorFor(n.bssid||n.ssid), opacity=n.connected?.35:.25;
-    const path=`M${(center-half*1.3).toFixed(2)},${baseline} C${(center-half).toFixed(2)},${(val+25).toFixed(1)} ${(center-half*.68).toFixed(2)},${val.toFixed(1)} ${center.toFixed(2)},${val.toFixed(1)} C${(center+half*.68).toFixed(2)},${val.toFixed(1)} ${(center+half).toFixed(2)},${(val+25).toFixed(1)} ${(center+half*1.3).toFixed(2)},${baseline} Z`;
-    return `<g data-bssid="${esc(n.bssid)}"><path d="${path}" stroke="${c}" stroke-width="${n.connected?2.7:1.9}" fill="${c}" fill-opacity="${opacity}"/><text x="${center.toFixed(1)}" y="${(val-8).toFixed(1)}" fill="${c}" font-size="11" text-anchor="middle" font-weight="600">${esc(alias(n.ssid).slice(0,20))}</text><title>${esc(alias(n.ssid))} | ${fmt(n.dbm)} dBm | канал ${n.channel}</title></g>`;
+  const host=$('channel-chart');if(!host)return;
+  const ns=networks().filter(n=>n.band===state.band&&Number.isFinite(Number(n.channel))&&Number(n.channel)>0);
+  const w=Math.max(320,Math.round(host.clientWidth||850)-8),h=Math.max(210,Math.round(host.clientHeight||270)-8);
+  const left=49,right=18,top=23,bottom=33,ww=w-left-right,hh=h-top-bottom;
+  const axis=channelAxis(state.band,ns,state.channelRange||'near');
+  const xf=(f)=>left+(f-axis.min)/(axis.max-axis.min)*ww;
+  const yf=(d)=>top+Math.min(1,Math.max(0,(-d-20)/90))*hh;
+  const baseline=yf(-110),levels=[-30,-40,-50,-60,-70,-80,-90,-100];
+  const grid=levels.map(v=>`<line x1="${left}" y1="${yf(v)}" x2="${w-right}" y2="${yf(v)}" stroke="#314252" stroke-opacity=".7"/><text x="${left-9}" y="${yf(v)+4}" fill="#b6c3d5" font-size="11" text-anchor="end">${v}</text>`).join('');
+  const tickstep= Math.max(1,Math.ceil(axis.ticks.length/(ww/43)));
+  const ticks=axis.ticks.filter((_,i)=>i%tickstep===0).map(ch=>{const x=xf(channelFrequency(state.band,ch));return `<line x1="${x}" y1="${top}" x2="${x}" y2="${h-bottom}" stroke="#2f3e50"/><text x="${x}" y="${h-9}" fill="#b6c3d5" font-size="11" text-anchor="middle">${ch}</text>`;}).join('');
+  const shapes=ns.slice().sort((a,b)=>(a.dbm??-110)-(b.dbm??-110)).map((n,i)=>{
+    const freq=Number(n.frequency)||channelFrequency(state.band,Number(n.channel));
+    const center=xf(freq),half=Math.max(6, ((Number(n.width)||20)/2)/(axis.max-axis.min)*ww);
+    const val=yf(n.dbm??-95),c=colorFor(n.bssid||n.ssid),opacity=n.connected?.35:.22;
+    const edgeA=Math.max(left,center-half*1.4),edgeB=Math.min(w-right,center+half*1.4);
+    const path=`M${edgeA.toFixed(1)},${baseline.toFixed(1)} C${(center-half).toFixed(1)},${(val+18).toFixed(1)} ${(center-half*.60).toFixed(1)},${val.toFixed(1)} ${center.toFixed(1)},${val.toFixed(1)} C${(center+half*.60).toFixed(1)},${val.toFixed(1)} ${(center+half).toFixed(1)},${(val+18).toFixed(1)} ${edgeB.toFixed(1)},${baseline.toFixed(1)} Z`;
+    const label=(i%3)*12;
+    return `<g data-bssid="${esc(n.bssid)}"><path d="${path}" stroke="${c}" stroke-width="${n.connected?2.5:1.8}" fill="${c}" fill-opacity="${opacity}"/><text x="${center.toFixed(1)}" y="${Math.max(14,val-7-label).toFixed(1)}" fill="${c}" font-size="11" text-anchor="middle" font-weight="650">${esc(alias(n.ssid).slice(0,17))}</text><title>${esc(alias(n.ssid))} | ${fmt(n.dbm)} dBm | канал ${n.channel}</title></g>`;
   }).join('');
-  const chartHtml=ns.length?`<svg class="chart-svg" data-band="${esc(state.band)}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Кривые сигнала точек доступа для ${esc(state.band)}">${grid}${ticks}${shapes}<text x="${w-18}" y="${h-13}" fill="#a9bacd" text-anchor="end" font-size="10">КАНАЛ</text></svg>`:empty('Нет сетей в диапазоне '+state.band,'Попробуйте другой диапазон или выполните сканирование.','chart');
-  const host=$('channel-chart'), old=host.querySelector('svg'), template=document.createElement('div');
-  template.innerHTML=chartHtml; const next=template.querySelector('svg');
-  const oldGroups=old?[...old.querySelectorAll('g[data-bssid]')]:[], nextGroups=next?[...next.querySelectorAll('g[data-bssid]')]:[];
-  const same=old && next && old.dataset.band===state.band && oldGroups.length===nextGroups.length &&
-    oldGroups.every(g=>next.querySelector('g[data-bssid="'+g.dataset.bssid+'"]'));
-  if(same){
-    for(const g of oldGroups){
-      const updated=next.querySelector('g[data-bssid="'+g.dataset.bssid+'"]');
-      const curve=g.querySelector('path'), candidate=updated.querySelector('path');
-      curve.style.transition='d 750ms cubic-bezier(.22,.61,.36,1)';
-      curve.setAttribute('d',candidate.getAttribute('d'));
-      g.querySelector('text')?.setAttribute('y',updated.querySelector('text').getAttribute('y'));
-      g.querySelector('title').textContent=updated.querySelector('title').textContent;
-    }
-  }else host.innerHTML=chartHtml;
+  const emptyText=ns.length?'':`<g class="chart-empty-note"><rect x="${w/2-148}" y="${h/2-27}" rx="14" width="296" height="58" fill="#202a35" stroke="#475668"/><text x="${w/2}" y="${h/2-3}" text-anchor="middle" fill="#e3e9f1" font-size="14" font-weight="600">Нет сетей в диапазоне ${esc(state.band)}</text><text x="${w/2}" y="${h/2+16}" text-anchor="middle" fill="#aebcce" font-size="11">Сканируйте снова или переключите диапазон</text></g>`;
+  host.innerHTML=`<svg class="chart-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="График каналов ${esc(state.band)}: ${ns.length} сетей">${grid}${ticks}${shapes}${emptyText}<text x="${w-right}" y="${h-9}" fill="#aebcce" text-anchor="end" font-size="10">канал</text></svg>`;
   $('channel-legend').innerHTML=ns.slice(0,18).map(n=>`<span class="network-legend-item" title="${esc(n.bssid)}"><i style="background:${colorFor(n.bssid||n.ssid)}"></i>${esc(alias(n.ssid))}<small>${fmt(n.dbm)} dBm</small></span>`).join('');
+  $('channel-legend').hidden=!ns.length;
 }
+
 function renderChannelBest(){
+  const present=networks().filter(n=>n.band===state.band&&n.channel);
+  if(!present.length){
+    $('channel-best').innerHTML=empty('Нет измерений','Канал нельзя оценить без обнаруженных точек доступа.','info');
+    $('channel-density').innerHTML=empty('Нет измерений','В выбранном диапазоне пока нет сетей.','info');return;
+  }
   const scores=bestFor(state.band).slice(0,6);
   $('channel-best').innerHTML=scores.length?scores.map((s,i)=>`<div class="channel-best-row"><div class="channel-rank ${i===0?'top':''}">${i+1}</div><div class="channel-description"><strong>Канал ${s.channel}</strong><span>${s.neighbors} пересекающихся сетей</span></div><strong class="channel-score">${s.score}/100</strong></div>`).join(''):empty('Нет рекомендаций','Нет доступных каналов.');
   const ns=networks().filter(n=>n.band===state.band&&n.channel);
@@ -202,6 +217,7 @@ function renderChannelBest(){
 function renderChannels(){
   document.querySelectorAll('[data-band]').forEach(el=>{const selected=el.dataset.band===state.band;el.classList.toggle('active',selected);el.setAttribute('aria-pressed',String(selected));});
   $('chart-count').textContent=networks().filter(n=>n.band===state.band).length+' сетей';
+  document.querySelectorAll('[data-channel-range]').forEach(el=>{const on=el.dataset.channelRange===state.channelRange;el.classList.toggle('active',on);el.setAttribute('aria-pressed',String(on));});
   renderChannelSvg();renderChannelBest();
 }
 function addHistory(snap){
@@ -265,7 +281,7 @@ function renderDevices(){
   if(!data){$('devices-list').innerHTML=empty('Список устройств ещё не загружен','Нажмите «Обновить ARP» или выполните поиск в подсети.','devices');$('device-summary').innerHTML='';return;}
   const ds=data.devices||[];
   $('device-summary').innerHTML=[['Устройств в таблице',ds.length],['Роутер',data.gateway||'—'],['Этот компьютер',data.local_ip||'—'],['Тип поиска',data.scanned?'Активный':'ARP']].map(([l,v])=>`<div class="stat-cell"><small>${esc(l)}</small><strong style="font-size:${String(v).length>12?'15':'20'}px">${esc(v)}</strong></div>`).join('');
-  $('devices-list').innerHTML=ds.length?ds.map(d=>`<div class="device-row"><div class="device-icon">${icon(d.type==='Роутер'?'router':d.type==='Этот компьютер'?'monitor':'devices')}</div><div><strong>${esc(d.hostname||d.ip)}</strong><small>${esc(d.ip)}</small></div><span class="device-mac">${esc(d.mac||'MAC неизвестен')}</span><span class="device-tag">${esc(d.type)}</span></div>`).join(''):empty('Устройства не найдены','ARP-таблица пуста. Выполните активное сканирование.');
+  $('devices-list').innerHTML=ds.length?ds.map(d=>`<div class="device-row"><div class="device-icon">${icon(d.type==='Роутер'||d.type==='Mesh-узел'?'router':d.type==='Этот компьютер'?'monitor':'devices')}</div><div><strong>${esc(d.name||d.hostname||d.ip)}</strong><small>${esc(d.ip)}${d.vendor?' · '+esc(d.vendor):''}</small></div><span class="device-mac">${esc(d.mac||'MAC неизвестен')}</span><span class="device-tag">${esc(d.type)}</span></div>`).join(''):empty('Устройства не найдены','ARP-таблица пуста. Выполните активное сканирование.');
 }
 function renderDiagnostics(){
   const t=state.diagnostics?.tests;
@@ -382,6 +398,7 @@ function renderAll(){
   if(state.page==='diagnostics') renderDiagnostics();
   if(state.page==='speed') renderSpeed();
   if(state.page==='settings') renderAliasList();
+  if(state.page==='router') renderRouter();
 }
 function changePage(page){
   if(!PAGES[page])return;
@@ -393,6 +410,7 @@ function changePage(page){
   if(page==='signal') renderSignalSelect();
   if(page==='settings') {fillSettingsForm();loadAdapters();}
   if(page==='speed') { measureRouterPing(); if(!state.speedServers.length)load2ipServers(); }
+  if(page==='router') loadRouterSession();
   if(location.hash!=='#'+page) history.replaceState(null,'','#'+page);
   renderAll();window.scrollTo({top:0,behavior:'instant'});
 }
@@ -426,12 +444,12 @@ async function scan(){
   state.scanBusy=true;
   try{
     const data=state.demo?demonstrationSnapshot():await api('/api/snapshot',{timeout:9000});
+    if(!state.demo)notice(data.error||'');
     const changed=data.timestamp && data.timestamp!==state.lastScanStamp;
     if(changed){
       state.lastScanStamp=data.timestamp;
       state.snapshot=data;
       addHistory(data);
-      notice(data.error&&!state.demo?data.error:'');
       renderAll();
     }else if(!state.snapshot){
       state.snapshot=data;
@@ -441,6 +459,7 @@ async function scan(){
     if(status){
       if(state.demo) status.textContent='ДЕМО · ДАННЫЕ СИМУЛИРУЮТСЯ';
       else if(data.scan_in_progress)status.textContent='● Поиск точек доступа…';
+      else if(data.scan_status && data.scan_status!=='completed')status.textContent='● Драйвер не подтвердил скан · '+(data.scan_status==='timeout'?'таймаут':'ошибка');
       else status.textContent='● Сканирование: '+fmt(data.age_seconds, ' с назад');
     }
   }catch(e){notice('Ошибка получения данных: '+e.message);}
@@ -581,6 +600,7 @@ async function load2ipServers(){
     if(!state.speedServers.length)throw Error('Нет поддерживаемых площадок');
     select.value=storageGet('localStorage','wifi-speed-server') || state.speedServers[0].id;
     if(!select.value)select.value=state.speedServers[0].id;
+    $('speed-connect-label').textContent='Готово к измерению. Выберите сервер и нажмите «Начать тест».';
   }catch(e){select.innerHTML='<option value="">Нет доступных площадок</option>'; $('speed-connect-label').textContent='Не удалось загрузить площадки 2ip.io';}
 }
 function check2ipServer(){
@@ -609,6 +629,238 @@ function check2ipServer(){
     ws.onclose=()=>{if(!finished)done(false,'Сервер закрыл соединение');};
   }catch(e){done(false,'Ошибка подключения: '+e.message);}
 }
+
+/* 2ip.io public speed server protocol, reimplemented from the user-supplied
+   speed-2025.min.js. All rendering is local. Do not POST saved measurements.
+   Ping: PING timestamp; download: DOWNLOAD byteCount; upload: binary UPLOAD payload.
+   A measurement starts only after a user click and can be cancelled. */
+const twoIpTest={running:false,cancelled:false,sockets:new Set(),timers:new Set(),phase:'idle',started:0,bytes:0,lastMB:0,ping:null,down:null,up:null,runId:0,waiters:new Set()};
+function speedIndicator(status,msg,fail=false){
+  const chip=$('speed-status-chip');chip.textContent=status;chip.classList.toggle('speed-error',fail);chip.classList.toggle('speed-ok',!fail&&status==='Завершён');
+  $('speed-connect-label').textContent=msg;
+}
+function speedUi(){
+  const fmtSpeed=v=>Number.isFinite(v)?v.toLocaleString('ru-RU',{maximumFractionDigits:2}):'—';
+  $('speed-down').textContent=fmtSpeed(twoIpTest.down);
+  $('speed-up').textContent=fmtSpeed(twoIpTest.up);
+  $('speed-server-ping').textContent=twoIpTest.ping==null?'—':fmtSpeed(twoIpTest.ping);
+}
+function speedStop(reason='Остановлено пользователем',failed=false){
+  if(!twoIpTest.running)return;
+  twoIpTest.cancelled=true;twoIpTest.runId++;
+  for(const reject of [...twoIpTest.waiters]){reject(Error('Тест отменён'));}twoIpTest.waiters.clear();
+  for(const t of twoIpTest.timers){clearTimeout(t);clearInterval(t);}twoIpTest.timers.clear();
+  for(const ws of twoIpTest.sockets){try{ws.close(1000,'done');}catch{}}twoIpTest.sockets.clear();
+  twoIpTest.running=false;twoIpTest.phase='idle';twoIpTest.started=0;
+  $('speed-server-select').disabled=false;const b=$('speed-check-server');b.disabled=false;b.innerHTML=`${icon('play')} Начать тест`;
+  speedIndicator(failed?'Ошибка':(reason==='Тест завершён'?'Завершён':'Остановлен'),reason,failed);
+  $('speed-connect-ms').textContent='';speedUi();
+}
+function speedDelay(ms){return new Promise((resolve,reject)=>{
+  if(twoIpTest.cancelled)return reject(Error('Тест отменён'));
+  const id=setTimeout(()=>{twoIpTest.timers.delete(id);twoIpTest.cancelled?reject(Error('Тест отменён')):resolve()},ms);twoIpTest.timers.add(id);
+});}
+function speedSocket(url){return new Promise((resolve,reject)=>{
+  if(twoIpTest.cancelled)return reject(Error('Тест отменён'));
+  const ws=new WebSocket(url);ws.binaryType='arraybuffer';twoIpTest.sockets.add(ws);
+  const t=setTimeout(()=>{try{ws.close()}catch{}reject(Error('Сервер 2ip не отвечает (7 секунд)'));},7000);twoIpTest.timers.add(t);
+  ws.onopen=()=>{clearTimeout(t);twoIpTest.timers.delete(t);resolve(ws)};
+  ws.onerror=()=>{clearTimeout(t);twoIpTest.timers.delete(t);reject(Error('Ошибка WebSocket (сервер или политика Origin)'))};
+  ws.onclose=()=>{twoIpTest.sockets.delete(ws);clearTimeout(t);twoIpTest.timers.delete(t);if(ws.readyState!==WebSocket.OPEN)reject(Error('Соединение WSS закрыто'));};
+});}
+async function twoIpPing(url){
+  const ws=await speedSocket(url);let min=Infinity;
+  try{
+    for(let n=0;n<13;n++){
+      if(twoIpTest.cancelled)throw Error('Тест отменён');
+      const ms=await new Promise((resolve,reject)=>{
+        const start=performance.now();let done=false;
+        const finish=(e=null)=>{if(done)return;done=true;clearTimeout(timer);twoIpTest.timers.delete(timer);twoIpTest.waiters.delete(cancel);if(e)reject(e);else resolve(performance.now()-start)};
+        const cancel=e=>finish(e);twoIpTest.waiters.add(cancel);
+        const timer=setTimeout(()=>finish(Error('Тайм-аут PING')),4000);twoIpTest.timers.add(timer);
+        ws.onmessage=()=>finish();
+        try{ws.send('PING '+Date.now())}catch(e){finish(e)};
+      });
+      min=Math.min(min,ms);twoIpTest.ping=Math.round(min*10)/10;speedUi();
+      $('speed-connect-ms').textContent=`${n+1}/13`;
+    }
+    return min;
+  }finally{try{ws.close()}catch{}twoIpTest.sockets.delete(ws);}
+}
+function speedUploadPacket(n){
+  // The original 2ip protocol expects a binary packet beginning with "UPLOAD ".
+  const buf=new Uint8Array(n);buf.set([85,80,76,79,65,68,32]);
+  for(let i=7;i<n;i++)buf[i]=20+(i%10);
+  return buf.buffer;
+}
+async function twoIpTransfer(url,mode,seconds=14){
+  const sockets=new Set(),phaseStart=performance.now();let bytes=0,acks=0,opened=0;
+  const download=mode==='download',desired=4;
+  const msDuration=seconds*1000;
+  const maxSample=5120000;
+  const progress=()=>{
+    const elapsed=Math.max(.05,(performance.now()-phaseStart)/1000);
+    const mbps=bytes*8/elapsed/1000000;
+    if(download)twoIpTest.down=mbps;else twoIpTest.up=mbps;
+    speedUi();
+    $('speed-connect-ms').textContent=`${Math.min(100,Math.round(elapsed/seconds*100))}%`;
+    $('speed-progress').style.width=`${Math.min(100,elapsed/seconds*100)}%`;
+    return mbps;
+  };
+  const updater=setInterval(progress,125);twoIpTest.timers.add(updater);
+  const spawn=async()=>{
+    let ws;try{ws=await speedSocket(url)}catch(e){if(!opened)throw e;return;}
+    if(twoIpTest.cancelled||twoIpTest.phase!==mode){ws.close();return;}
+    opened++;sockets.add(ws);
+    let sampleSize=5000,prev=performance.now();
+    const send=()=>{
+      if(twoIpTest.cancelled||twoIpTest.phase!==mode||ws.readyState!==WebSocket.OPEN)return;
+      try{download?ws.send('DOWNLOAD '+sampleSize):ws.send(speedUploadPacket(sampleSize));}catch{try{ws.close()}catch{}}
+    };
+    ws.onmessage=()=>{
+      if(twoIpTest.cancelled||twoIpTest.phase!==mode)return;
+      bytes+=sampleSize;acks++;
+      const now=performance.now();
+      if(now-prev<300&&sampleSize<maxSample)sampleSize=Math.min(maxSample,sampleSize*(download?4:2));
+      prev=now;
+      if(ws.bufferedAmount<maxSample*3)send();
+    };
+    send();
+  };
+  try{
+    // Require at least one WebSocket to open, but don't fail the measurement for
+    // individual subsequent sockets that cannot connect.
+    await spawn();
+    await Promise.allSettled(Array.from({length:desired-1},()=>spawn()));
+    if(!opened)throw Error('Нет подключений к серверу');
+    // The 2ip original expands to 8–12 sockets on high-speed links.
+    await speedDelay(650);
+    if(progress()>50){await Promise.allSettled(Array.from({length:4},()=>spawn()));}
+    const remaining=Math.max(0,msDuration-(performance.now()-phaseStart));
+    await speedDelay(remaining);
+    const elapsed=Math.max(.05,(performance.now()-phaseStart)/1000);
+    if(!acks)throw Error('Нет ответов сервера на '+(download?'DOWNLOAD':'UPLOAD'));
+    const result=bytes*8/elapsed/1000000;
+    return result;
+  }finally{
+    clearInterval(updater);twoIpTest.timers.delete(updater);
+    for(const ws of sockets){try{ws.close()}catch{}twoIpTest.sockets.delete(ws);}
+  }
+}
+async function start2ipSpeedTest(){
+  if(twoIpTest.running){speedStop();return;}
+  const server=state.speedServers.find(s=>s.id===$('speed-server-select')?.value);
+  if(!server||!/^wss:\/\/[a-z0-9.-]+:\d{3,5}\/ws$/i.test(server.url)) {toast('Выберите сервер 2ip.io',true);return;}
+  twoIpTest.running=true;twoIpTest.cancelled=false;const runId=++twoIpTest.runId;twoIpTest.phase='ping';twoIpTest.ping=null;twoIpTest.down=null;twoIpTest.up=null;speedUi();
+  $('speed-server-select').disabled=true;$('speed-check-server').innerHTML=`${icon('trash')} Остановить`;
+  $('speed-progress').style.width='0%';speedIndicator('PING','Измерение задержки до сервера 2ip.io…');
+  try{
+    await twoIpPing(server.url);
+    if(twoIpTest.cancelled||twoIpTest.runId!==runId)return;
+    twoIpTest.phase='download';speedIndicator('Загрузка','Измеряем скорость скачивания…');$('speed-progress').style.width='0%';
+    twoIpTest.down=await twoIpTransfer(server.url,'download');
+    if(twoIpTest.cancelled||twoIpTest.runId!==runId)return;
+    twoIpTest.phase='upload';speedIndicator('Отдача','Измеряем скорость отправки…');$('speed-progress').style.width='0%';
+    twoIpTest.up=await twoIpTransfer(server.url,'upload');
+    if(twoIpTest.cancelled||twoIpTest.runId!==runId)return;
+    $('speed-progress').style.width='100%';speedStop('Тест завершён');
+  }catch(e){
+    if(twoIpTest.cancelled||twoIpTest.runId!==runId)return;
+    speedStop('Тест прерван: '+e.message,true);
+  }
+}
+
+// Read-only router integration. This deliberately never saves passwords or tokens in the browser.
+function renderRouter(){
+  const r=state.routerSession||{}, online=!!r.connected;
+  const indicator=$('miwifi-indicator');if(!indicator)return;
+  indicator.textContent=online?'Подключён · '+(r.ip||''): 'Нет подключения';
+  indicator.classList.toggle('online',online);
+  const auth=$('miwifi-session');
+  if(online){
+    if(auth.dataset.mode!=='connected'){
+      auth.innerHTML=`<div class="router-connected">${icon('check')} <div><strong>${esc(r.ip||'Роутер')}</strong><small>Сессия Xiaomi/Redmi MiWiFi активна</small></div><button type="button" class="button button-secondary button-sm" data-action="router-logout">Выйти</button></div>`;
+      auth.dataset.mode='connected';
+    }else{
+      const strong=auth.querySelector('strong');if(strong)strong.textContent=r.ip||'Роутер';
+    }
+  } else if(auth.dataset.mode!=='login'){
+    auth.innerHTML=`<form id="miwifi-login-form" class="router-login" autocomplete="off"><label>IP роутера<input class="modal-input" id="miwifi-ip" name="routerIp" inputmode="decimal" placeholder="192.168.31.1" aria-label="IP роутера" value="${esc(r.suggested_ip||'')}"/></label><label>Пароль администратора<input class="modal-input" id="miwifi-password" name="routerPassword" type="password" autocomplete="off" placeholder="Пароль панели MiWiFi" aria-label="Пароль администратора"/></label><button class="button button-primary" type="submit" id="miwifi-login-button">${icon('lock')} Войти</button></form><div id="miwifi-login-error" class="router-login-error" role="alert"></div>`;
+    auth.querySelector('form').addEventListener('submit',e=>{e.preventDefault();routerLogin();});
+    auth.dataset.mode='login';
+  } else if(r.suggested_ip&&!$('miwifi-ip').value) $('miwifi-ip').value=r.suggested_ip;
+  for(const action of ['router-radios','router-wifi-scan','router-devices','router-mesh']){
+    const button=document.querySelector(`[data-action="${action}"]`);
+    if(button)button.disabled=!online||!!state.routerBusy[action];
+  }
+  if(!online){
+    $('miwifi-radios').textContent='Нет данных без авторизации.';
+    $('miwifi-mesh').textContent='Нет данных без авторизации.';
+    $('miwifi-wifi').innerHTML='';$('miwifi-devices').innerHTML='';
+    $('miwifi-wifi-status').textContent='Авторизуйтесь для сканирования с роутера.';
+    $('miwifi-devices-status').textContent='Авторизуйтесь для получения списка клиентов.';
+    return;
+  }
+  if(state.routerRadios){
+    $('miwifi-radios').innerHTML=state.routerRadios.length ? state.routerRadios.map(d=>`<div class="router-compact-row"><strong>${esc(d.ssid||d.ifname||'Радиосеть')}</strong><span>Канал ${esc(d.channel||'—')} · ${esc(d.ifname||'')}</span></div>`).join('') : '<p class="small-muted">Роутер не вернул список своих радиосетей.</p>';
+  }
+  if(state.routerMesh){
+    $('miwifi-mesh').innerHTML=state.routerMesh.length ? state.routerMesh.map(d=>`<div class="router-compact-row"><div><strong>${esc(d.name||d.model||'Mesh-узел')}</strong><small>${esc(d.mac)}</small></div><span>${esc(d.ip||'—')}</span></div>`).join('') : '<div class="router-no-result">Нет узлов Mesh в ответе API.</div>';
+  }
+  if(state.routerWifi){
+    $('miwifi-wifi').innerHTML=state.routerWifi.length ? state.routerWifi.map(n=>`<div class="router-compact-row"><div><strong>${esc(n.ssid||'(скрытая сеть)')}</strong><small>${esc(n.bssid)}</small></div><span>${esc(n.band||'—')} · Канал ${esc(n.channel||'—')}${n.dbm!=null?' · '+fmt(n.dbm)+' dBm':''}</span></div>`).join('') : '<div class="router-no-result">Роутер вернул пустой список соседних сетей.</div>';
+  }
+  if(state.routerDevices){
+    $('miwifi-devices').innerHTML=state.routerDevices.length ? state.routerDevices.map(d=>`<div class="router-compact-row"><div><strong>${esc(d.name||d.ip||'Устройство')}</strong><small>${esc(d.mac)}${d.vendor?' · '+esc(d.vendor):''}</small></div><span>${esc(d.ip||'—')} · ${d.online?'В сети':'Не в сети'}${d.type==='Mesh-узел'?' · Mesh':''}</span></div>`).join('') : '<div class="router-no-result">Роутер не сообщил об устройствах.</div>';
+  }
+}
+async function loadRouterSession(){
+  if(state.demo){state.routerSession={connected:false,suggested_ip:'192.168.31.1'};renderRouter();return;}
+  try{state.routerSession=await api('/api/router/session',{timeout:10000});renderRouter();}
+  catch(e){toast('Статус роутера: '+e.message,true);}
+}
+async function routerLogin(){
+  if(state.demo){toast('В демонстрационном режиме вход к роутеру недоступен',true);return;}
+  const input=$('miwifi-password');if(!input)return;
+  const password=input.value,ip=$('miwifi-ip').value.trim();
+  const button=$('miwifi-login-button');button.disabled=true;button.textContent='Подключение…';
+  try{
+    state.routerSession=await api('/api/router/login',{method:'POST',data:{ip,password},timeout:18000});
+    state.routerWifi=state.routerDevices=state.routerRadios=state.routerMesh=null;
+    renderRouter();toast('Подключение к MiWiFi установлено');
+    // Read-only requests are requested explicitly by the user in the panels.
+  }catch(e){const error=$('miwifi-login-error');if(error)error.textContent=e.message;toast('Вход: '+e.message,true);}
+  finally{input.value='';if(document.contains(button)){button.disabled=false;button.textContent='Войти';}}
+}
+async function routerLogout(){
+  try{await api('/api/router/logout',{method:'POST'});}catch(e){toast(e.message,true);}
+  state.routerSession={connected:false,suggested_ip:state.routerSession.ip};
+  state.routerWifi=state.routerDevices=state.routerRadios=state.routerMesh=null;
+  $('miwifi-session').dataset.mode='';renderRouter();
+}
+async function routerLoad(mode){
+  if(!state.routerSession?.connected)return toast('Сначала авторизуйтесь на роутере',true);
+  const action=mode==='wifi'?'router-wifi-scan':'router-'+mode;
+  if(state.routerBusy[action])return;
+  state.routerBusy[action]=true;renderRouter();
+  const status=$(mode==='wifi'?'miwifi-wifi-status':mode==='devices'?'miwifi-devices-status':mode==='mesh'?'miwifi-mesh':'miwifi-radios');
+  if(status)status.textContent='Запрос к роутеру…';
+  try{
+    const url=mode==='wifi'?'/api/router/wifi/scan':mode==='devices'?'/api/router/devices':mode==='mesh'?'/api/router/mesh':'/api/router/radios';
+    const result=await api(url,{method:mode==='wifi'?'POST':'GET',timeout:20000});
+    if(mode==='wifi')state.routerWifi=result.networks||[];
+    if(mode==='devices')state.routerDevices=result.devices||[];
+    if(mode==='radios')state.routerRadios=result.radios||[];
+    if(mode==='mesh')state.routerMesh=result.nodes||[];
+    if(status&&(mode==='wifi'||mode==='devices'))status.textContent=`Источник: роутер · ${timeOnly(result.timestamp||new Date().toISOString())} · ${mode==='wifi'?state.routerWifi.length:state.routerDevices.length} записей`;
+    renderRouter();
+  }catch(e){
+    if(status)status.textContent='Ошибка API: '+e.message;
+    toast('Роутер: '+e.message,true);
+    if(/сеанс|Сначала авторизуйтесь/i.test(e.message))loadRouterSession();
+  }finally{state.routerBusy[action]=false;renderRouter();}
+}
+
 function bindEvents(){
   document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
   document.addEventListener('click',async ev=>{
@@ -616,14 +868,21 @@ function bindEvents(){
     const nav=ev.target.closest('[data-page]');if(nav){changePage(nav.dataset.page);return;}
     const selectAP=ev.target.closest('[data-select-ap]');if(selectAP){state.selectedAP=selectAP.dataset.selectAp;renderSignal();return;}
     const band=ev.target.closest('[data-band]');if(band){state.band=band.dataset.band;renderChannels();return;}
+    const range=ev.target.closest('[data-channel-range]');if(range){state.channelRange=range.dataset.channelRange;renderChannels();return;}
     const el=ev.target.closest('[data-action]');if(!el)return;
     const action=el.dataset.action;
-    if(action==='speed-check')return check2ipServer();
+    if(action==='speed-check')return start2ipSpeedTest();
     if(action==='scan')return forceScan();
     if(action==='toggle-menu'){const on=$('sidebar').classList.toggle('open');document.body.classList.toggle('drawer-open',on);return;}
     if(action==='notice-close')return notice('');
     if(action==='export-csv')return exportNetworks();
     if(action==='export-signal')return exportSignal();
+    if(action==='router-login')return routerLogin();
+    if(action==='router-logout')return routerLogout();
+    if(action==='router-radios')return routerLoad('radios');
+    if(action==='router-devices')return routerLoad('devices');
+    if(action==='router-mesh')return routerLoad('mesh');
+    if(action==='router-wifi-scan')return routerLoad('wifi');
     if(action==='devices-scan')return deviceRefresh(true);
     if(action==='devices-refresh')return deviceRefresh(false);
     if(action==='diagnose')return runDiagnostics();
@@ -655,6 +914,16 @@ function bindEvents(){
 }
 async function main(){
   bindEvents();
+  // Keep SVG coordinates mapped 1:1 to the actual chart surface after layout changes.
+  if(typeof ResizeObserver!=='undefined'){
+    let previous='';
+    const resizeObserver=new ResizeObserver(entries=>{
+      if(state.page!=='channels')return;
+      const r=entries[0]?.contentRect;const size=r?`${Math.round(r.width)}x${Math.round(r.height)}`:'';
+      if(size&&size!==previous){previous=size;renderChannelSvg();}
+    });
+    resizeObserver.observe($('channel-chart'));
+  }
 
   switchSpeedTab('internet');
   const requested=decodeURIComponent(location.hash.replace(/^#/,''));
@@ -662,6 +931,7 @@ async function main(){
 
   try{let h=JSON.parse(localStorage.getItem('wifi-history-v1')||'{}');if(h&&typeof h==='object'&&!Array.isArray(h))state.history=h;}catch{}
   await loadSettings();await loadAdapters();fillSettingsForm();
+  if(state.page==='router')await loadRouterSession();
   document.querySelectorAll('.nav-item').forEach(el=>el.setAttribute('aria-current',el.dataset.page===state.page?'page':'false'));
   await scan();startTimer();await live();
 }

@@ -33,16 +33,18 @@ class TestWiFiCore(unittest.TestCase):
         self.assertEqual(fields, ['*','Home:Office','AA:BB:CC:DD:EE:FF','36','5180 MHz','71','WPA2 WPA3'])
 
     def test_windows_scan_multiple_bssid_and_6ghz(self):
-        with patch.object(app,'command', return_value=(WINDOWS_RESULT, 0)):
+        bss=[{'ssid':'MyNet','bssid':'12:34:56:78:9A:BC','dbm':-57.,'frequency':5220,'channel':44},
+             {'ssid':'MyNet','bssid':'12:34:56:78:9A:BD','dbm':-67.,'frequency':5180,'channel':36},
+             {'ssid':'WiFi-6E','bssid':'02:11:22:33:44:55','dbm':-52.,'frequency':6135,'channel':37}]
+        with patch.object(app.native_wifi, 'active_scan', return_value={'networks':bss,'status':'completed','driver_scan_completed':True,'error':None}):
             networks, error=app.windows_scan()
         self.assertIsNone(error)
         self.assertEqual(len(networks),3)
         self.assertEqual(networks[0]['frequency'],5220)
-        self.assertEqual(networks[0]['dbm'],-60)
-        self.assertTrue(networks[0]['estimated'])
+        self.assertEqual(networks[0]['dbm'],-57)
+        self.assertFalse(networks[0]['estimated'])
         self.assertEqual(networks[2]['band'],'6 GHz')
         self.assertEqual(networks[2]['frequency'],6135)
-        self.assertEqual(networks[2]['security'],'WPA3-Personal')
 
     def test_channel_score_favors_uncrowded_channels(self):
         nets=[app.normalize_network('Crowded', 'AA:BB:CC:11:22:33', -40, 6, 2437),
@@ -73,19 +75,19 @@ class TestFastMonitoring(unittest.TestCase):
 
     def test_native_rssi_replaces_approximation(self):
         bss = [{'ssid':'MyNet','bssid':'12:34:56:78:9A:BC','dbm':-57.0,'frequency':5220,'channel':44,'estimated':False}]
-        with patch.object(app, 'PLATFORM', 'windows'), \
-             patch.object(app, 'command', return_value=(WINDOWS_RESULT, 0)), \
-             patch.object(app.native_wifi, 'read_bss', return_value=bss):
+        with patch.object(app, 'PLATFORM', 'windows'), patch.object(app.native_wifi, 'active_scan',
+                    return_value={'networks':bss,'status':'completed','driver_scan_completed':True,'error':None}):
             result, error = app.get_scan()
         target = next(n for n in result if n['bssid'] == '12:34:56:78:9A:BC')
         self.assertEqual(target['dbm'], -57.0)
         self.assertFalse(target['estimated'])
 
     def test_live_signal_reports_multiple_bss_observations(self):
-        raw = '''SSID : MyNet\nBSSID : 12:34:56:78:9A:BC\nSignal : 80%\nChannel : 44'''
         bss = [{'bssid':'12:34:56:78:9A:BC','dbm':-53.0, 'frequency':5220, 'channel':44}]
+        link={'ssid':'MyNet','bssid':'12:34:56:78:9A:BC','signal_percent':80,
+              'dbm':-54.0,'link_rx_mbps':300,'link_tx_mbps':300}
         with patch.object(app, 'PLATFORM', 'windows'), \
-             patch.object(app, 'command', return_value=(raw, 0)), \
+             patch.object(app.native_wifi, 'current_connection', return_value=link), \
              patch.object(app.native_wifi, 'read_bss', return_value=bss):
             signal = app.live_signal()
         self.assertEqual(signal['connected']['dbm'], -53.0)

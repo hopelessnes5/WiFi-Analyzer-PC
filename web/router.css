@@ -1,0 +1,32 @@
+/* MiWiFi, compact Material 3 surface */
+.router-header p{display:block;margin:3px 0 0;color:var(--muted);font-size:12px}
+.router-status-pill{padding:7px 13px;color:var(--muted);background:#2c3039;border-radius:30px;font-size:12px;white-space:nowrap;border:1px solid var(--line)}
+.router-status-pill.online{color:#86e3ad;background:#233c35;border-color:#35634b}
+.router-workspace{display:grid;grid-template-columns:minmax(280px,.8fr) minmax(0,1.4fr);gap:10px;align-items:start}
+.router-workspace>.panel{margin:0;min-width:0}
+.router-workspace>.router-wifi-panel,.router-workspace>.router-devices-panel{grid-column:span 1}
+.router-login{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end;gap:10px}
+.router-login label{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:11px;min-width:0}
+.router-login .modal-input{width:100%;height:37px;min-width:0;margin:0;font-size:12px}
+.router-login .button{height:37px}
+.router-access-panel{grid-column:1/-1}
+.router-help{margin:9px 0 0;font-size:11px;color:var(--muted);line-height:1.45}
+.router-login-error{color:#f6aab1;font-size:12px;margin-top:6px;min-height:0}
+.router-connected{display:flex;gap:10px;align-items:center;min-height:45px}
+.router-connected>svg{width:21px;height:21px;color:#81dcb1}
+.router-connected div{flex:1;min-width:0;display:flex;flex-direction:column}
+.router-connected small{color:var(--muted)}
+.router-workspace .panel-heading{min-height:30px;flex-wrap:wrap}
+.router-workspace .panel-heading h2{font-size:13px}
+.router-workspace .panel-heading .small-muted{margin:1px 0 0}
+.router-result-note{color:var(--muted);font-size:11px;margin-bottom:8px}
+.router-list{max-height:350px;overflow:auto;font-size:12px;scrollbar-width:thin}
+.router-compact-row{display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:1px solid var(--line2);padding:8px 3px;min-height:44px}
+.router-compact-row:last-child{border:0}
+.router-compact-row div{min-width:0;display:flex;flex-direction:column;gap:2px}
+.router-compact-row strong{font-size:12px;font-weight:650;overflow-wrap:anywhere}
+.router-compact-row small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.router-compact-row>span{font-size:11px;color:var(--muted);text-align:right;overflow-wrap:anywhere}
+.router-no-result{font-size:12px;color:var(--muted);padding:12px 0}
+@media(max-width:900px){.router-workspace{grid-template-columns:minmax(0,1fr)}.router-access-panel{grid-column:1}}
+@media(max-width:640px){.router-login{grid-template-columns:1fr}.router-login .button{width:100%}.router-compact-row{align-items:start;gap:8px}.router-compact-row>span{max-width:45%}}

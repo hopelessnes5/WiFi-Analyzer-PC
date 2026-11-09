@@ -12,20 +12,14 @@ class TestAdapterSelection(unittest.TestCase):
     def test_normalize_guid(self):
         self.assertEqual(adapter_support.normalize_guid('{A1BC-44F1}'), 'a1bc-44f1')
 
-    def test_windows_netsh_uses_selected_interface(self):
-        sample = '''SSID 1 : Home
- BSSID 1 : 00:00:0C:12:34:56
- Signal : 70%
- Channel : 1'''
-        calls=[]
-        def command(args, timeout=12):
-            calls.append(args)
-            return sample,0
-        with patch.object(app,'command',side_effect=command), \
-             patch.object(app,'selected_adapter',return_value={'id':'adapter-1','name':'Intel(R) Dual Band Wireless-AC 8260','interface_name':'Wi-Fi 2'}):
-            nets, err=app.windows_scan('adapter-1')
+    def test_windows_native_uses_selected_adapter(self):
+        bss=[{'ssid':'Home','bssid':'00:00:0C:12:34:56','dbm':-65,'channel':1,'frequency':2412}]
+        with patch.object(app.native_wifi,'active_scan',return_value={
+            'networks':bss,'status':'completed','driver_scan_completed':True,'error':None}) as native, \
+             patch.object(app,'command',side_effect=AssertionError('netsh not allowed')):
+            nets,err=app.windows_scan('adapter-1')
         self.assertEqual(nets[0]['ssid'],'Home')
-        self.assertIn('interface=Wi-Fi 2',calls[0])
+        native.assert_called_once_with('adapter-1',timeout=5)
         self.assertIsNone(err)
 
     def test_display_hardware_name_but_preserve_connection_alias(self):
@@ -50,24 +44,23 @@ class TestAdapterSelection(unittest.TestCase):
         self.assertEqual(items[1]['name'], 'Qualcomm Atheros 802.11')
         self.assertEqual(items[1]['interface_name'], 'Wi-Fi 2')
 
-    def test_hardware_name_not_used_in_netsh_fast_signal_selection(self):
-        raw = 'Name : Беспроводная сеть\nSSID : Home\nBSSID : 00:00:0C:12:34:56\nSignal : 75%'
-        adapter = {'id': 'a1b2-cc33', 'name':'Intel(R) Dual Band Wireless-AC 8260',
-                   'interface_name':'Беспроводная сеть'}
-        with patch.object(app, 'PLATFORM','windows'), \
-             patch.object(app, 'command', return_value=(raw,0)), \
-             patch.object(app, 'selected_adapter', return_value=adapter), \
+    def test_fast_signal_reads_native_connection(self):
+        with patch.object(app,'PLATFORM','windows'), \
+             patch.object(app,'command',side_effect=AssertionError('netsh not allowed')), \
+             patch.object(app.native_wifi,'current_connection',return_value={
+                 'ssid':'Home','bssid':'00:00:0C:12:34:56','dbm':-53.,'signal_percent':72}) as query, \
              patch.object(app.native_wifi,'read_bss',return_value=[]):
             response=app.live_signal('a1b2-cc33')
+        query.assert_called_once_with('a1b2-cc33')
         self.assertEqual(response['connected']['ssid'],'Home')
 
-    def test_native_cache_filtered_by_guid(self):
+    def test_native_scan_filtered_by_guid(self):
         sample=[{'ssid':'One','bssid':'00:00:0C:12:34:56','dbm':-54.0,'frequency':2412,'channel':1,'estimated':False,'adapter_id':'one'}]
         with patch.object(app,'PLATFORM','windows'), \
-             patch.object(app,'windows_scan',return_value=([],None)), \
-             patch.object(app.native_wifi,'read_bss',return_value=sample) as mock:
+             patch.object(app.native_wifi,'active_scan',return_value={
+                 'networks':sample,'status':'completed','driver_scan_completed':True,'error':None}) as mock:
             nets,_=app.get_scan('one')
-        mock.assert_called_once_with('one')
+        mock.assert_called_once_with('one',timeout=5)
         self.assertEqual(len(nets),1)
         self.assertEqual(nets[0]['adapter_id'],'one')
 

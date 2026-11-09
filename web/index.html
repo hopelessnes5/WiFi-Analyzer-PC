@@ -8,6 +8,7 @@
 <meta content="WiFi Analyzer PC — локальное сканирование и анализ Wi-Fi сетей в браузере." name="description"/>
 <title>WiFi Analyzer PC — Мониторинг Wi-Fi</title>
 <link href="/styles.css" rel="stylesheet"/>
+<link href="/router.css" rel="stylesheet"/>
 <link href="/original.css" rel="stylesheet"/>
 <link href="/material.css" rel="stylesheet"/><link href="/speed-custom.css" rel="stylesheet"/>
 <script defer="" src="/app.js"></script>
@@ -18,7 +19,7 @@
 <aside class="sidebar" id="sidebar">
 <div class="brand">
 <div class="brand-icon"><span class="brand-mark" data-icon="wifi"></span></div>
-<div><div class="brand-name">WiFi<span>Analyzer</span></div><div class="brand-version">MATERIAL <span>1.5</span></div></div>
+<div><div class="brand-name">WiFi<span>Analyzer</span></div><div class="brand-version">MATERIAL <span>1.7</span></div></div>
 </div>
 <div class="nav-label">РАБОЧАЯ ОБЛАСТЬ</div>
 <nav aria-label="Основное меню" class="navigation">
@@ -28,6 +29,7 @@
 <button class="nav-item" data-page="signal" title="История уровня сигнала"><span data-icon="activity"></span><span>Сигнал</span></button>
 <div class="nav-separator"></div>
 <div class="nav-label nav-label-inner">ИНСТРУМЕНТЫ</div>
+<button class="nav-item" data-page="router" title="Данные из MiWiFi"><span data-icon="router"></span><span>Роутер</span></button>
 <button class="nav-item" data-page="devices" title="Устройства локальной сети"><span data-icon="devices"></span><span>Устройства</span></button>
 <button class="nav-item" data-page="diagnostics" title="Диагностика соединения"><span data-icon="shield"></span><span>Диагностика</span></button>
 <button class="nav-item" data-page="speed" title="Тест скорости и пинг"><span data-icon="gauge"></span><span>Скорость</span></button>
@@ -69,7 +71,7 @@
 </section>
 <section class="view active" id="view-channels">
 <div class="page-heading"><div><div class="overline">ЧАСТОТНЫЙ АНАЛИЗ</div><h1>График каналов<span class="heading-accent">.</span></h1><p>Наложение точек доступа на спектр частот — как в Android-приложении.</p></div><div class="segmented" id="channel-bands"><button class="active" data-band="2.4 GHz">2.4 ГГц</button><button data-band="5 GHz">5 ГГц</button><button data-band="6 GHz">6 ГГц</button></div></div>
-<div class="panel wide-chart-panel"><div class="panel-heading"><div><div class="eyebrow">СПЕКТР · LIVE</div><h2>График Wi-Fi каналов</h2></div><div class="chart-heading-right"><span class="chart-count" id="chart-count">0 сетей</span><span class="chart-note"><span class="legend-color cyan"></span> RSSI · dBm</span></div></div><div aria-label="Диаграмма распределения точек доступа" class="channel-svg-wrap" id="channel-chart"></div><div class="chart-legend" id="channel-legend"></div><p class="chart-caption">Каждая кривая — отдельная точка доступа. Чем выше кривая и больше пересечений, тем выше уровень помех. На Windows значения dBm оцениваются по процентам сигнала.</p></div>
+<div class="panel wide-chart-panel"><div class="panel-heading"><div><div class="eyebrow">СПЕКТР · LIVE</div><h2>График Wi-Fi каналов</h2></div><div class="chart-heading-right"><div class="channel-range-control" role="group" aria-label="Масштаб частот"><button class="active" type="button" data-channel-range="near" aria-pressed="true">Рядом</button><button type="button" data-channel-range="all" aria-pressed="false">Весь диапазон</button></div><span class="chart-count" id="chart-count">0 сетей</span><span class="chart-note"><span class="legend-color cyan"></span> RSSI · dBm</span></div></div><div aria-label="Диаграмма распределения точек доступа" class="channel-svg-wrap" id="channel-chart"></div><div class="chart-legend" id="channel-legend"></div><p class="chart-caption">Каждая кривая — отдельная точка доступа. Чем выше кривая и больше пересечений, тем выше уровень помех. На Windows значения dBm оцениваются по процентам сигнала.</p></div>
 <div class="two-columns channel-bottom"><div class="panel"><div class="panel-heading"><div><div class="eyebrow">РЕКОМЕНДАЦИИ</div><h2>Лучшие каналы</h2></div><span class="panel-icon green-bg" data-icon="check"></span></div><div id="channel-best"></div><p class="small-muted">Оценка ориентировочная: учитываются соседние сети и уровень их сигнала. Не учитываются все источники радиопомех.</p></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow">СТАТИСТИКА</div><h2>Загруженность каналов</h2></div></div><div id="channel-density"></div></div></div>
 </section>
 <section class="view" id="view-signal">
@@ -81,6 +83,34 @@
 <div class="page-heading"><div><div class="overline">ЛОКАЛЬНАЯ СЕТЬ</div><h1>Кто подключён<span class="heading-accent">.</span></h1><p>Устройства из ARP-таблицы и активный поиск в вашей подсети.</p></div><button class="button button-primary" data-action="devices-scan" id="devices-scan"><span data-icon="search"></span> Найти устройства</button></div>
 <div class="stat-strip" id="device-summary"></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow">УСТРОЙСТВА</div><h2>Обнаруженные хосты</h2></div><button class="text-link" data-action="devices-refresh"><span data-icon="refresh"></span> Обновить ARP</button></div><div id="devices-list"></div></div>
 <div class="information-card"><span data-icon="info"></span><p>Поиск выполняется только по локальной IPv4-подсети /24. Некоторые устройства скрывают ответ на ping, поэтому список может быть неполным. Это не список клиентов из панели администратора роутера.</p></div>
+</section>
+<section class="view" id="view-router">
+  <div class="page-heading router-header"><div><h1>Роутер · MiWiFi</h1><p>Авторизация и чтение сетевых данных из панели Xiaomi / Redmi</p></div><span class="router-status-pill" id="miwifi-indicator">Нет подключения</span></div>
+  <div class="router-workspace">
+    <div class="panel router-access-panel">
+      <div class="panel-heading"><h2>Подключение к роутеру</h2><span class="tiny-label">Локальный API · чтение</span></div>
+      <div id="miwifi-session"></div>
+      <p class="router-help">Пароль администратора используется только для входа и не сохраняется. Токен сеанса хранится в памяти локального сервера до выхода. При работе через HTTP роутер не шифрует трафик.</p>
+    </div>
+    <div class="panel router-radios-panel">
+      <div class="panel-heading"><h2>Wi-Fi роутера</h2><button type="button" class="button button-secondary button-sm" data-action="router-radios">Обновить</button></div>
+      <div id="miwifi-radios" class="router-list">Подключитесь к роутеру, чтобы увидеть его радиосети.</div>
+    </div>
+    <div class="panel router-wifi-panel">
+      <div class="panel-heading"><div><h2>Соседние Wi-Fi сети</h2><div class="small-muted">Источник: радиомодуль роутера · xqnetwork/wifi_list</div></div><button type="button" class="button button-primary button-sm" data-action="router-wifi-scan">Сканировать</button></div>
+      <div class="router-result-note" id="miwifi-wifi-status" role="status">Запустите сканирование после авторизации.</div>
+      <div id="miwifi-wifi" class="router-list"></div>
+    </div>
+    <div class="panel router-mesh-panel">
+      <div class="panel-heading"><div><h2>Mesh-топология</h2><div class="small-muted">Источник: misystem/topo_graph</div></div><button type="button" class="button button-secondary button-sm" data-action="router-mesh">Получить Mesh</button></div>
+      <div id="miwifi-mesh" class="router-list">Подключитесь к роутеру.</div>
+    </div>
+    <div class="panel router-devices-panel">
+      <div class="panel-heading"><div><h2>Устройства, известные роутеру</h2><div class="small-muted">Источник: misystem/devicelist · включая Mesh-клиентов</div></div><button type="button" class="button button-secondary button-sm" data-action="router-devices">Получить список</button></div>
+      <div class="router-result-note" id="miwifi-devices-status" role="status">Список клиентов появится после авторизации.</div>
+      <div id="miwifi-devices" class="router-list"></div>
+    </div>
+  </div>
 </section>
 <section class="view" id="view-diagnostics">
 <div class="page-heading">
@@ -112,9 +142,9 @@
     <div class="speed-stat"><div class="speed-stat-label"><span data-icon="upload"></span> Отдача</div><div class="speed-stat-value" id="speed-up">—</div><div class="speed-stat-unit">Мбит/с</div></div>
     <div class="speed-stat"><div class="speed-stat-label"><span data-icon="activity"></span> Ping до сервера</div><div class="speed-stat-value" id="speed-server-ping">—</div><div class="speed-stat-unit">мс</div></div>
   </div>
-  <div class="speed-activity" aria-live="polite"><div class="speed-activity-label"><span id="speed-connect-label">Протокол измерения скорости не загружен</span><span id="speed-connect-ms">—</span></div></div>
-  <div class="speed-controls"><label for="speed-server-select">Сервер 2ip.io</label><div class="speed-controls-row"><select class="select" id="speed-server-select" aria-label="Сервер 2ip.io"><option value="">Загрузка списка…</option></select><button class="button button-primary" id="speed-check-server" data-action="speed-check" type="button"><span data-icon="activity"></span> Проверить сервер</button></div></div>
-  <details class="speed-inline-info" id="speed-api-note"><summary><span data-icon="info"></span> Почему нет измерений Мбит/с?</summary><p>В копии сайта нет скрипта <code>speed-2025.min.js</code>, который задаёт сообщения WebSocket для измерения скорости. Здесь можно проверить доступность сервера. Значения Мбит/с появятся только после реализации проверенного протокола; фиктивные результаты не выводятся.</p></details>
+  <div class="speed-activity" aria-live="polite"><div class="speed-activity-label"><span id="speed-connect-label">Протокол измерения скорости не загружен</span><span id="speed-connect-ms">—</span></div><div class="speed-progress-track"><span id="speed-progress"></span></div></div>
+  <div class="speed-controls"><label for="speed-server-select">Сервер 2ip.io</label><div class="speed-controls-row"><select class="select" id="speed-server-select" aria-label="Сервер 2ip.io"><option value="">Загрузка списка…</option></select><button class="button button-primary" id="speed-check-server" data-action="speed-check" type="button"><span data-icon="activity"></span> Начать тест</button></div></div>
+  <details class="speed-inline-info" id="speed-api-note"><summary><span data-icon="info"></span> Как выполняется измерение?</summary><p>Протокол восстановлен из предоставленного файла <code>speed-2025.min.js</code>: PING, DOWNLOAD и UPLOAD через WebSocket-серверы 2ip.io. Результаты отображаются только локально; сохранение на 2ip.io не выполняется. Сервер может отказать внешнему клиенту, либо изменить протокол.</p></details>
   <div class="speed-provider-footer"><span>Источник серверов: сохранённая страница 2ip.io</span><a href="https://2ip.io/ru/speed/" target="_blank" rel="noopener noreferrer">Полный тест на 2ip.io <span data-icon="external"></span></a></div>
 </section>
 <section class="panel speed-router-panel" id="speed-router-panel" aria-label="Маршрутизатор">
@@ -148,7 +178,7 @@
 <div class="panel-heading"><div><div class="eyebrow">РЕЖИМ РАБОТЫ</div><h2>Источник данных</h2></div></div>
 <div class="setting-row"><div><h3>Демонстрационные данные</h3><p>Пример интерфейса без доступа к Wi-Fi. Все показатели помечены как тестовые.</p></div><button class="button button-secondary" data-action="demo-toggle" id="demo-button">Включить демо</button></div>
 <div class="divider-soft"></div>
-<div class="privacy-caption"><span data-icon="lock"></span> Результаты сканирования не отправляются разработчику. Веб-сервер доступен только по адресу 127.0.0.1. Проверка доступности сервера 2ip.io выполняется только по запросу пользователя.</div>
+<div class="privacy-caption"><span data-icon="lock"></span> Результаты сканирования не отправляются разработчику. Веб-сервер доступен только по адресу 127.0.0.1. Тест 2ip.io выполняется только по вашему нажатию кнопки и передаёт измерительный трафик выбранному серверу.</div>
 </div>
 </div>
 </section>
