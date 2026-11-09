@@ -256,35 +256,75 @@ function renderSignal(){
   renderSignalSelect();
   const current=state.selectedAP;
   const ap=networks().find(n=>n.bssid===current);
-  const chosen=state.history[current]||[], vals=chosen.map(p=>p.v);
-  const now=vals.at(-1);
-  $('signal-metrics').innerHTML=[['Текущий сигнал',now,' dBm'],['Среднее',vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,' dBm'],['Измерений',vals.length,'']].map(([label,num,suff])=>`<div class="signal-stat"><small>${label}</small><strong>${fmt(num,suff)}</strong></div>`).join('');
+  const chosen=state.history[current]||[];
+  const validChosen=chosen.filter(p=>p.v!=null && Number.isFinite(Number(p.v)) && Number.isFinite(Date.parse(p.t)));
+  const vals=validChosen.map(p=>Number(p.v));
+  const now=Date.now();
+  const latest=validChosen.at(-1);
+  const fresh=latest && now-Date.parse(latest.t)<120000;
+  $('signal-metrics').innerHTML=[
+    ['Последний сигнал',fresh?Number(latest.v):null,' dBm'],
+    ['Среднее',vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,' dBm'],
+    ['Измерений',vals.length,'']
+  ].map(([label,num,suff])=>`<div class="signal-stat"><small>${label}</small><strong>${fmt(num,suff)}</strong></div>`).join('');
   const ns=networks().filter(n=>state.history[n.bssid]?.length);
   const shown=[ap,...ns.filter(n=>n.bssid!==current)].filter(Boolean).slice(0,9);
-  const W=1020,H=430,L=57,R=17,T=22,B=40,iw=W-L-R,ih=H-T-B;
-  const y=(v)=>T+Math.max(0,Math.min(1,(-v-25)/80))*ih;
-  const nowMs=Date.now(), allRecent=shown.flatMap(n=>(state.history[n.bssid]||[]).map(p=>new Date(p.t).getTime()).filter(t=>t>nowMs-120000)), oldest=allRecent.length?Math.min(...allRecent):nowMs-5000;
-  const duration=Math.max(20000,Math.min(120000,nowMs-oldest+4500)), from=nowMs-duration;
+
+  // Coordinate system matches the visible plot, rather than scaling a fixed 1020×430 SVG.
+  // Both axes, labels, and RSSI paths keep their proportions when the window changes.
+  const host=$('signal-chart');
+  const width=host.clientWidth>160?host.clientWidth:900;
+  const height=host.clientHeight>150?host.clientHeight:320;
+  const W=Math.max(260,Math.round(width-4)),H=Math.max(210,Math.round(height-4));
+  const L=51,R=50,T=24,B=36,iw=W-L-R,ih=H-T-B;
+  const y=(v)=>T+Math.max(0,Math.min(1,(-Number(v)-25)/80))*ih;
+  const allRecent=shown.flatMap(n=>(state.history[n.bssid]||[])
+    .map(p=>Date.parse(p.t)).filter(t=>Number.isFinite(t)&&t>=now-120000&&t<=now+5000));
+  const oldest=allRecent.length?Math.min(...allRecent):now-20000;
+  const duration=Math.max(20000,Math.min(120000,now-oldest+4500));
+  const from=now-duration;
   const x=(t)=>L+Math.max(0,Math.min(1,(t-from)/duration))*iw;
   const levels=[-30,-40,-50,-60,-70,-80,-90,-100];
-  const grid=levels.map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#434343"/><text x="${L-11}" y="${y(v)+4}" fill="#9a9a9a" font-size="13" text-anchor="end">${v}</text>`).join('');
-  const ticks=Array.from({length:7},(_,i)=>{
-    const at=from+i*duration/6, xx=x(at);
-    return `<line x1="${xx}" x2="${xx}" y1="${T}" y2="${H-B}" stroke="#383838"/><text x="${xx}" y="${H-12}" fill="#aaa" text-anchor="middle" font-size="11">${timeOnly(at)}</text>`;
+  const grid=levels.map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#394552" stroke-width="1"/><text x="${L-10}" y="${y(v)+4}" fill="#b2c0d1" font-size="11" text-anchor="end">${v}</text>`).join('');
+  // Time labels need ~100px each. Do not let them overlap on narrow windows.
+  const tickCount=Math.max(2,Math.min(8,Math.floor(iw/112)+1));
+  const ticks=Array.from({length:tickCount},(_,i)=>{
+    const at=from+i*duration/(tickCount-1), xx=x(at);
+    return `<line x1="${xx}" x2="${xx}" y1="${T}" y2="${H-B}" stroke="#313a48" stroke-width="1"/><text x="${xx}" y="${H-11}" fill="#acb9cb" text-anchor="middle" font-size="11">${timeOnly(at)}</text>`;
   }).join('');
-  const lines=shown.map(n=>{
+  const traces=shown.map(n=>{
     const all=state.history[n.bssid]||[];
-    const recent=all.filter(p=>new Date(p.t).getTime()>=from && Number.isFinite(p.v));
+    const recent=all.map(p=>({time:Date.parse(p.t),v:Number(p.v)}))
+      .filter(p=>p.v!=null&&Number.isFinite(p.time)&&Number.isFinite(p.v)&&p.time>=from&&p.time<=now+5000)
+      .sort((a,b)=>a.time-b.time);
     if(!recent.length)return '';
-    const pts=recent.map(p=>`${x(new Date(p.t).getTime()).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
-    const c=colorFor(n.bssid||n.ssid);
-    return `<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="${n.bssid===current?2.9:1.7}" stroke-linecap="round" stroke-linejoin="round" opacity="${n.bssid===current?1:.83}"/>`;
+    const color=colorFor(n.bssid||n.ssid),selected=n.bssid===current;
+    const stroke=selected?2.6:1.8;
+    // Missing samples should not be shown as a smooth uninterrupted measurement.
+    const segments=[];
+    let segment=[];
+    for(const p of recent){
+      if(segment.length && p.time-segment.at(-1).time>16000){segments.push(segment);segment=[];}
+      segment.push(p);
+    }
+    if(segment.length)segments.push(segment);
+    const paths=segments.map(points=>{
+      if(points.length<2)return '';
+      const d=points.map((p,i)=>`${i?'L':'M'} ${x(p.time).toFixed(1)} ${y(p.v).toFixed(1)}`).join(' ');
+      return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" opacity="${selected?1:.85}" vector-effect="non-scaling-stroke"/>`;
+    }).join('');
+    const end=recent.at(-1);
+    const marker=`<circle cx="${x(end.time).toFixed(1)}" cy="${y(end.v).toFixed(1)}" r="${selected?4.5:3}" fill="${color}" stroke="#151b22" stroke-width="1.5" vector-effect="non-scaling-stroke"><title>${esc(alias(n.ssid))} · ${end.v} dBm</title></circle>`;
+    return `<g>${paths}${marker}</g>`;
   }).join('');
-  $('signal-chart').innerHTML=`<svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="История RSSI всех обнаруженных точек доступа">${grid}${ticks}${lines}<text x="${L}" y="${T-9}" fill="#aaa" font-size="12">dBm</text></svg>`;
+  const pointsAvailable=shown.some(n=>(state.history[n.bssid]||[]).some(p=>{
+    const ts=Date.parse(p.t);return Number.isFinite(ts)&&ts>=from&&ts<=now+5000&&Number.isFinite(Number(p.v));
+  }));
+  const emptyNote=pointsAvailable?'':`<g class="signal-empty-note"><text x="${W/2}" y="${H/2-4}" fill="#d3dce9" font-size="14" font-weight="600" text-anchor="middle">Нет свежих измерений RSSI</text><text x="${W/2}" y="${H/2+16}" fill="#9baec4" font-size="11" text-anchor="middle">Данные появятся после сканирования</text></g>`;
+  host.innerHTML=`<svg class="chart-svg signal-time-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="История RSSI точек доступа">${grid}${ticks}${traces}${emptyNote}<text x="${L}" y="${T-10}" fill="#b2c0d1" font-size="11">dBm</text></svg>`;
   $('signal-legend').innerHTML=shown.map(n=>`<span class="network-legend-item ${n.bssid===current?'selected':''}" data-select-ap="${esc(n.bssid)}"><i style="background:${colorFor(n.bssid||n.ssid)}"></i>${esc(alias(n.ssid))}<small>${fmt(state.history[n.bssid]?.at(-1)?.v)} dBm</small></span>`).join('');
   $('signal-log').innerHTML=chosen.slice(-8).reverse().map(p=>`<div class="signal-log-item"><strong>${fmt(p.v)} dBm</strong><span>${timeOnly(p.t)}</span></div>`).join('');
 }
-
 function renderDevices(){
   const data=state.deviceData;
   if(!data){$('devices-list').innerHTML=empty('Список устройств ещё не загружен',isRouterSource()?'Получите клиентов из панели роутера MiWiFi.':'Нажмите «Обновить ARP» или выполните поиск в подсети.','devices');$('device-summary').innerHTML='';return;}
@@ -1007,6 +1047,15 @@ async function main(){
       if(size&&size!==previous){previous=size;renderChannelSvg();}
     });
     resizeObserver.observe($('channel-chart'));
+    // The history chart is also responsive, and must be re-rendered after resizing.
+    let previousSignalSize='';
+    const signalResizeObserver=new ResizeObserver(entries=>{
+      if(state.page!=='signal')return;
+      const rect=entries[0]?.contentRect;
+      const size=rect?`${Math.round(rect.width)}x${Math.round(rect.height)}`:'';
+      if(size&&size!==previousSignalSize){previousSignalSize=size;renderSignal();}
+    });
+    signalResizeObserver.observe($('signal-chart'));
   }
 
   switchSpeedTab('internet');
