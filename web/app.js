@@ -41,10 +41,10 @@ const dt = (v) => { try{return new Date(v).toLocaleString('ru-RU',{day:'2-digit'
 const timeOnly = (v) => {try{return new Date(v).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}catch{return '—';}};
 const PAGES = {overview:'Обзор',networks:'Wi-Fi сети',channels:'Анализ каналов',signal:'История сигнала',devices:'Устройства в сети',diagnostics:'Диагностика',speed:'Тест скорости',settings:'Настройки'};
 const state = {
-  page: 'overview', band: '2.4 GHz', snapshot: null, deviceData: null, diagnostics: null,
-  latestSpeed: null, speedHistory: [], demo: storageGet('sessionStorage','wifi-demo') === '1',
-  settings: {aliases:{}, refresh_seconds:10, min_signal:-100, hidden:true},
-  history: {}, selectedAP: '', scanBusy:false, busy:{}, intervalId:null, toastId:null,
+  page: 'channels', band: '2.4 GHz', snapshot: null, deviceData: null, diagnostics: null,
+  latestSpeed: null, speedHistory: [], demo: storageGet('sessionStorage','wifi-demo') === '1' || new URLSearchParams(location.search).has('demo'),
+  settings: {aliases:{}, refresh_seconds:4, min_signal:-100, hidden:true},
+  history: {}, selectedAP: '', scanBusy:false, liveBusy:false, lastScanStamp:null, busy:{}, intervalId:null, liveTimer:null, toastId:null,
   search:'', networkBand:'all', networkSort:'signal'
 };
 
@@ -73,7 +73,7 @@ function networks() {
     .filter(n=>state.settings.hidden || n.ssid!=='(скрытая сеть)');
 }
 function colorFor(str) {
-  const colors=['#40d6d2','#9a8dff','#5aabff','#ffb66a','#ec89ab','#65db9f','#edc96f','#879ce8','#66b7da'];
+  const colors=['#ff6a6b','#60d985','#ffcc3e','#67bbff','#c28bff','#ff9957','#4ed2d9','#e884d5','#90db70'];
   let h=0; for(const ch of String(str))h=(h*31+ch.charCodeAt(0))>>>0;
   return colors[h%colors.length];
 }
@@ -160,19 +160,35 @@ function channelAxis(band,ns){
 }
 function renderChannelSvg(){
   const ns=networks().filter(n=>n.band===state.band&&n.channel);
-  const w=1020,h=363,top=25,bottom=40,left=56,right=17,ww=w-left-right,hh=h-top-bottom;
+  const w=1020,h=490,top=32,bottom=45,left=56,right=17,ww=w-left-right,hh=h-top-bottom;
   const axis=channelAxis(state.band,ns), xf=(f)=>left+(f-axis.min)/(axis.max-axis.min)*ww, yf=(dbm)=>top+Math.min(1,Math.max(0,(-dbm-20)/90))*hh;
   const levels=[-30,-40,-50,-60,-70,-80,-90,-100];
-  const grid=levels.map(v=>`<line x1="${left}" y1="${yf(v)}" x2="${w-right}" y2="${yf(v)}" stroke="#2b3750" stroke-dasharray="3 7"/><text x="${left-11}" y="${yf(v)+4}" fill="#7e91ab" font-size="12" text-anchor="end">${v}</text>`).join('');
-  const ticks=axis.ticks.map(ch=>{const x=xf(state.band==='6 GHz'?5950+ch*5:ch<=14?2407+ch*5:5000+ch*5);return `<line x1="${x}" y1="${top}" x2="${x}" y2="${h-bottom}" stroke="#223049" stroke-dasharray="3 9"/><text x="${x}" y="${h-14}" fill="#8294af" font-size="12" text-anchor="middle">${ch}</text>`;}).join('');
+  const grid=levels.map(v=>`<line x1="${left}" y1="${yf(v)}" x2="${w-right}" y2="${yf(v)}" stroke="#434343" stroke-opacity=".9"/><text x="${left-11}" y="${yf(v)+4}" fill="#a9a9a9" font-size="12" text-anchor="end">${v}</text>`).join('');
+  const ticks=axis.ticks.map(ch=>{const x=xf(state.band==='6 GHz'?5950+ch*5:ch<=14?2407+ch*5:5000+ch*5);return `<line x1="${x}" y1="${top}" x2="${x}" y2="${h-bottom}" stroke="#343434"/><text x="${x}" y="${h-14}" fill="#b4b4b4" font-size="12" text-anchor="middle">${ch}</text>`;}).join('');
   const shapes=ns.slice().sort((a,b)=>(a.dbm??-110)-(b.dbm??-110)).map(n=>{
     const center=xf(n.frequency||(state.band==='6 GHz'?5950+n.channel*5:n.channel<=14?2407+n.channel*5:5000+n.channel*5));
-    const half=Math.max(11,((n.width|| (state.band==='2.4 GHz'?22:20)) / (axis.max-axis.min))*ww*.65);
-    const val=yf(n.dbm??-95), baseline=yf(-109), c=colorFor(n.bssid||n.ssid), opacity=n.connected?.17:.1;
+    const half=Math.max(11,((n.width|| (state.band==='2.4 GHz'?20:20)) / (axis.max-axis.min))*ww*.45);
+    const val=yf(n.dbm??-95), baseline=yf(-109), c=colorFor(n.bssid||n.ssid), opacity=n.connected?.35:.25;
     const path=`M${(center-half*1.3).toFixed(2)},${baseline} C${(center-half).toFixed(2)},${(val+25).toFixed(1)} ${(center-half*.68).toFixed(2)},${val.toFixed(1)} ${center.toFixed(2)},${val.toFixed(1)} C${(center+half*.68).toFixed(2)},${val.toFixed(1)} ${(center+half).toFixed(2)},${(val+25).toFixed(1)} ${(center+half*1.3).toFixed(2)},${baseline} Z`;
-    return `<g><path d="${path}" stroke="${c}" stroke-width="${n.connected?3:2}" fill="${c}" fill-opacity="${opacity}"/><text x="${center.toFixed(1)}" y="${(val-8).toFixed(1)}" fill="${c}" font-size="11" text-anchor="middle" font-weight="600">${esc(alias(n.ssid).slice(0,20))}</text><title>${esc(alias(n.ssid))} | ${fmt(n.dbm)} dBm | канал ${n.channel}</title></g>`;
+    return `<g data-bssid="${esc(n.bssid)}"><path d="${path}" stroke="${c}" stroke-width="${n.connected?2.7:1.9}" fill="${c}" fill-opacity="${opacity}"/><text x="${center.toFixed(1)}" y="${(val-8).toFixed(1)}" fill="${c}" font-size="11" text-anchor="middle" font-weight="600">${esc(alias(n.ssid).slice(0,20))}</text><title>${esc(alias(n.ssid))} | ${fmt(n.dbm)} dBm | канал ${n.channel}</title></g>`;
   }).join('');
-  $('channel-chart').innerHTML=ns.length?`<svg class="chart-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Кривые сигнала точек доступа для ${esc(state.band)}">${grid}${ticks}${shapes}<text x="${w-18}" y="${h-13}" fill="#667992" text-anchor="end" font-size="10">КАНАЛ</text></svg>`:empty('Нет сетей в диапазоне '+state.band,'Попробуйте другой диапазон или выполните сканирование.','chart');
+  const chartHtml=ns.length?`<svg class="chart-svg" data-band="${esc(state.band)}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Кривые сигнала точек доступа для ${esc(state.band)}">${grid}${ticks}${shapes}<text x="${w-18}" y="${h-13}" fill="#a9a9a9" text-anchor="end" font-size="10">КАНАЛ</text></svg>`:empty('Нет сетей в диапазоне '+state.band,'Попробуйте другой диапазон или выполните сканирование.','chart');
+  const host=$('channel-chart'), old=host.querySelector('svg'), template=document.createElement('div');
+  template.innerHTML=chartHtml; const next=template.querySelector('svg');
+  const oldGroups=old?[...old.querySelectorAll('g[data-bssid]')]:[], nextGroups=next?[...next.querySelectorAll('g[data-bssid]')]:[];
+  const same=old && next && old.dataset.band===state.band && oldGroups.length===nextGroups.length &&
+    oldGroups.every(g=>next.querySelector('g[data-bssid="'+g.dataset.bssid+'"]'));
+  if(same){
+    for(const g of oldGroups){
+      const updated=next.querySelector('g[data-bssid="'+g.dataset.bssid+'"]');
+      const curve=g.querySelector('path'), candidate=updated.querySelector('path');
+      curve.style.transition='d 750ms cubic-bezier(.22,.61,.36,1)';
+      curve.setAttribute('d',candidate.getAttribute('d'));
+      g.querySelector('text')?.setAttribute('y',updated.querySelector('text').getAttribute('y'));
+      g.querySelector('title').textContent=updated.querySelector('title').textContent;
+    }
+  }else host.innerHTML=chartHtml;
+  $('channel-legend').innerHTML=ns.slice(0,18).map(n=>`<span class="network-legend-item" title="${esc(n.bssid)}"><i style="background:${colorFor(n.bssid||n.ssid)}"></i>${esc(alias(n.ssid))}<small>${fmt(n.dbm)} dBm</small></span>`).join('');
 }
 function renderChannelBest(){
   const scores=bestFor(state.band).slice(0,6);
@@ -200,25 +216,49 @@ function addHistory(snap){
 }
 function renderSignalSelect(){
   const ns=networks();let current=state.selectedAP;
-  if(!current||!ns.some(n=>n.bssid===current)) current=connected()?.bssid || ns[0]?.bssid || '';
+  if(!current||!ns.some(n=>n.bssid===current))current=connected()?.bssid||ns[0]?.bssid||'';
   state.selectedAP=current;
-  $('signal-ap').innerHTML=ns.length?ns.map(n=>`<option value="${esc(n.bssid)}" ${n.bssid===current?'selected':''}>${esc(alias(n.ssid))} · ${esc(n.bssid)} (${fmt(n.dbm)} dBm)</option>`).join(''):'<option value="">Точки доступа не обнаружены</option>';
+  const signature=ns.map(n=>n.bssid).join('|');
+  if($('signal-ap').dataset.signature!==signature){
+    $('signal-ap').innerHTML=ns.length?ns.map(n=>`<option value="${esc(n.bssid)}">${esc(alias(n.ssid))} · ${esc(n.bssid)}</option>`).join(''):'<option value="">Точки доступа не обнаружены</option>';
+    $('signal-ap').dataset.signature=signature;
+  }
+  $('signal-ap').value=current;
 }
+
 function renderSignal(){
   renderSignalSelect();
-  const h=state.history[state.selectedAP]||[], vals=h.map(p=>p.v);const now=vals.at(-1);
-  $('signal-metrics').innerHTML=[['Текущий сигнал',now,' dBm'],['Среднее за период',vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,' dBm'],['Измерений',vals.length,'']].map(([label,num,suff])=>`<div class="signal-stat"><small>${label}</small><strong>${fmt(num,suff)}</strong></div>`).join('');
-  if(!h.length){$('signal-chart').innerHTML=empty('История пока пуста','Оставьте мониторинг включённым: данные появятся после сканирования.','activity');$('signal-log').innerHTML='';return;}
-  const w=990,height=300,left=58,right=18,top=18,bottom=43,ww=w-left-right,hh=height-top-bottom,levels=[-30,-40,-50,-60,-70,-80,-90,-100];
-  const yf=v=>top+(-30-v)/70*hh;
-  const xf=i=>left+(h.length===1?.5:i/(h.length-1))*ww;
-  const grid=levels.map(d=>`<line x1="${left}" y1="${yf(d)}" x2="${w-right}" y2="${yf(d)}" stroke="#29354d" stroke-dasharray="4 7"/><text x="${left-11}" y="${yf(d)+4}" fill="#7e8eab" text-anchor="end" font-size="12">${d}</text>`).join('');
-  const points=h.map((p,i)=>`${xf(i).toFixed(1)},${yf(p.v).toFixed(1)}`).join(' ');
-  const area=`${left},${top+hh} ${points} ${xf(h.length-1)},${top+hh}`;
-  let times=[0,Math.floor((h.length-1)/2),h.length-1].filter((x,i,a)=>a.indexOf(x)===i).map(i=>`<text x="${xf(i)}" y="${height-10}" font-size="11" text-anchor="middle" fill="#8292ab">${timeOnly(h[i].t)}</text>`).join('');
-  $('signal-chart').innerHTML=`<svg class="chart-svg" viewBox="0 0 ${w} ${height}"><defs><linearGradient id="area-sig" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3ed6d0" stop-opacity=".31"/><stop offset="1" stop-color="#3ed6d0" stop-opacity="0"/></linearGradient></defs>${grid}<polygon points="${area}" fill="url(#area-sig)"/><polyline points="${points}" fill="none" stroke="#42dad4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${h.length===1?`<circle cx="${xf(0)}" cy="${yf(h[0].v)}" r="5" fill="#42dad4"/>`:''}${times}<text x="${left}" y="${top-6}" fill="#7c8da5" font-size="10">dBm</text></svg>`;
-  $('signal-log').innerHTML=h.slice(-8).reverse().map(p=>`<div class="signal-log-item"><strong>${fmt(p.v)} dBm</strong><span>${timeOnly(p.t)}</span></div>`).join('');
+  const current=state.selectedAP;
+  const ap=networks().find(n=>n.bssid===current);
+  const chosen=state.history[current]||[], vals=chosen.map(p=>p.v);
+  const now=vals.at(-1);
+  $('signal-metrics').innerHTML=[['Текущий сигнал',now,' dBm'],['Среднее',vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,' dBm'],['Измерений',vals.length,'']].map(([label,num,suff])=>`<div class="signal-stat"><small>${label}</small><strong>${fmt(num,suff)}</strong></div>`).join('');
+  const ns=networks().filter(n=>state.history[n.bssid]?.length);
+  const shown=[ap,...ns.filter(n=>n.bssid!==current)].filter(Boolean).slice(0,9);
+  const W=1020,H=430,L=57,R=17,T=22,B=40,iw=W-L-R,ih=H-T-B;
+  const y=(v)=>T+Math.max(0,Math.min(1,(-v-25)/80))*ih;
+  const nowMs=Date.now(), allRecent=shown.flatMap(n=>(state.history[n.bssid]||[]).map(p=>new Date(p.t).getTime()).filter(t=>t>nowMs-120000)), oldest=allRecent.length?Math.min(...allRecent):nowMs-5000;
+  const duration=Math.max(20000,Math.min(120000,nowMs-oldest+4500)), from=nowMs-duration;
+  const x=(t)=>L+Math.max(0,Math.min(1,(t-from)/duration))*iw;
+  const levels=[-30,-40,-50,-60,-70,-80,-90,-100];
+  const grid=levels.map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#434343"/><text x="${L-11}" y="${y(v)+4}" fill="#9a9a9a" font-size="13" text-anchor="end">${v}</text>`).join('');
+  const ticks=Array.from({length:7},(_,i)=>{
+    const at=from+i*duration/6, xx=x(at);
+    return `<line x1="${xx}" x2="${xx}" y1="${T}" y2="${H-B}" stroke="#383838"/><text x="${xx}" y="${H-12}" fill="#aaa" text-anchor="middle" font-size="11">${timeOnly(at)}</text>`;
+  }).join('');
+  const lines=shown.map(n=>{
+    const all=state.history[n.bssid]||[];
+    const recent=all.filter(p=>new Date(p.t).getTime()>=from && Number.isFinite(p.v));
+    if(!recent.length)return '';
+    const pts=recent.map(p=>`${x(new Date(p.t).getTime()).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+    const c=colorFor(n.bssid||n.ssid);
+    return `<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="${n.bssid===current?2.9:1.7}" stroke-linecap="round" stroke-linejoin="round" opacity="${n.bssid===current?1:.83}"/>`;
+  }).join('');
+  $('signal-chart').innerHTML=`<svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="История RSSI всех обнаруженных точек доступа">${grid}${ticks}${lines}<text x="${L}" y="${T-9}" fill="#aaa" font-size="12">dBm</text></svg>`;
+  $('signal-legend').innerHTML=shown.map(n=>`<span class="network-legend-item ${n.bssid===current?'selected':''}" data-select-ap="${esc(n.bssid)}"><i style="background:${colorFor(n.bssid||n.ssid)}"></i>${esc(alias(n.ssid))}<small>${fmt(state.history[n.bssid]?.at(-1)?.v)} dBm</small></span>`).join('');
+  $('signal-log').innerHTML=chosen.slice(-8).reverse().map(p=>`<div class="signal-log-item"><strong>${fmt(p.v)} dBm</strong><span>${timeOnly(p.t)}</span></div>`).join('');
 }
+
 function renderDevices(){
   const data=state.deviceData;
   if(!data){$('devices-list').innerHTML=empty('Список устройств ещё не загружен','Нажмите «Обновить ARP» или выполните поиск в подсети.','devices');$('device-summary').innerHTML='';return;}
@@ -269,7 +309,7 @@ function sidebarStatus(){
   $('sidebar-platform').textContent=({windows:'Windows',linux:'Linux',macos:'macOS'})[state.snapshot?.platform]||'ПК';
   $('last-scan').textContent=state.snapshot?.timestamp?`Обновлено: ${timeOnly(state.snapshot.timestamp)}`:'Нет данных';
   $('footer-info').textContent=`${state.snapshot?.platform||'ПК'} · 127.0.0.1 · интервал ${state.settings.refresh_seconds} с`;
-  if(n?.band&&state.page==='overview')state.band=n.band;
+  
 }
 function renderAll(){
   sidebarStatus();
@@ -288,6 +328,7 @@ function changePage(page){
   document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active',el.dataset.page===page));
   $('breadcrumb-current').textContent=PAGES[page];$('sidebar').classList.remove('open');
   document.title=`${PAGES[page]} — WiFi Analyzer PC`;
+  $('view-'+page)?.setAttribute('data-active','1');
   if(page==='signal') renderSignalSelect();
   if(page==='settings') fillSettingsForm();
   renderAll();window.scrollTo({top:0,behavior:'instant'});
@@ -320,19 +361,84 @@ function demonstrationSnapshot(){
 async function scan(){
   if(state.scanBusy)return;
   state.scanBusy=true;
-  $('scan-now').disabled=true;$('scan-now').innerHTML=`<span class="spinner"></span> Сканирование`;
-  try {
-    const data=state.demo?demonstrationSnapshot():await api('/api/snapshot',{timeout:40000});
-    state.snapshot=data; addHistory(data);
-    notice(data.error && !state.demo ? data.error : '');
-    renderAll();
+  try{
+    const data=state.demo?demonstrationSnapshot():await api('/api/snapshot',{timeout:9000});
+    const changed=data.timestamp && data.timestamp!==state.lastScanStamp;
+    if(changed){
+      state.lastScanStamp=data.timestamp;
+      state.snapshot=data;
+      addHistory(data);
+      notice(data.error&&!state.demo?data.error:'');
+      renderAll();
+    }else if(!state.snapshot){
+      state.snapshot=data;
+      renderAll();
+    }
+    const status=$('scan-progress');
+    if(status){
+      if(state.demo) status.textContent='ДЕМО · ДАННЫЕ СИМУЛИРУЮТСЯ';
+      else if(data.scan_in_progress)status.textContent='● Поиск точек доступа…';
+      else status.textContent='● Сканирование: '+fmt(data.age_seconds, ' с назад');
+    }
   }catch(e){notice('Ошибка получения данных: '+e.message);}
-  finally{state.scanBusy=false;$('scan-now').disabled=false;$('scan-now').innerHTML=`${icon('refresh')}<span>Сканировать</span>`;}
+  finally{state.scanBusy=false;}
+}
+async function live(){
+  if(state.liveBusy||!state.snapshot||document.hidden)return;
+  state.liveBusy=true;
+  try{
+    let data;
+    if(state.demo){
+      const active=connected();
+      data=active?{timestamp:new Date().toISOString(),connected:{bssid:active.bssid,dbm:-48+Math.round((Math.random()-.5)*9)},estimated:false}:null;
+    } else data=await api('/api/live',{timeout:6500});
+    const updates=data?.network_updates||[];
+    if(updates.length){
+      const stamp=data.timestamp;
+      for(const bss of updates){
+        const ap=state.snapshot.networks.find(k=>k.bssid===bss.bssid);
+        if(!ap||!Number.isFinite(bss.dbm))continue;
+        ap.dbm=bss.dbm;ap.estimated=false;
+        if(bss.frequency){ap.frequency=bss.frequency;ap.channel=bss.channel;ap.band=bss.frequency>5925?'6 GHz':bss.frequency>4900?'5 GHz':'2.4 GHz';}
+        const hist=state.history[bss.bssid]||(state.history[bss.bssid]=[]);
+        if(hist.at(-1)?.t!==stamp){hist.push({t:stamp,v:bss.dbm});if(hist.length>120)hist.shift();}
+      }
+    }
+    const n=data?.connected;
+    if(n&&n.bssid&&Number.isFinite(n.dbm)){
+      const bssid=n.bssid.toUpperCase();
+      const current=state.snapshot.info?.connected;
+      if(current?.bssid?.toUpperCase()===bssid){
+        current.dbm=n.dbm;current.estimated=data.estimated;
+        const entry=state.snapshot.networks.find(k=>k.bssid===bssid);
+        if(entry){entry.dbm=n.dbm;entry.estimated=data.estimated;}
+        const h=state.history[bssid]||(state.history[bssid]=[]);
+        if(h.at(-1)?.t!==data.timestamp){h.push({t:data.timestamp,v:n.dbm});if(h.length>120)h.shift();}
+        if(state.page==='signal')renderSignal();
+        else if(state.page==='channels')renderChannelSvg();
+        else if(state.page==='overview')renderHero();
+        const status=$('live-rssi');if(status)status.textContent=fmt(n.dbm)+' dBm'+(data.estimated?' ≈':'');
+      }
+    }
+    if(updates.length && (!n||!n.bssid)){
+      if(state.page==='channels')renderChannelSvg();
+      if(state.page==='signal')renderSignal();
+    }
+  }catch(e){console.debug('Fast RSSI read:',e.message);}
+  finally{state.liveBusy=false;}
+}
+async function forceScan(){
+  if(!state.demo){try{await api('/api/snapshot/refresh',{method:'POST',timeout:5000});}catch(e){toast('Ошибка запуска сканирования: '+e.message,true);return;}}
+  const status=$('scan-progress');if(status)status.textContent='● Запрошено новое сканирование…';
+  await scan();
 }
 function startTimer(){
   if(state.intervalId)clearInterval(state.intervalId);
-  state.intervalId=setInterval(()=>{if(!document.hidden)scan();},state.settings.refresh_seconds*1000);
+  if(state.liveTimer)clearInterval(state.liveTimer);
+  state.intervalId=setInterval(()=>{if(!document.hidden)scan();},950);
+  state.liveTimer=setInterval(live,1000);
 }
+
 async function loadSettings(){
   if(state.demo)return;
   try{state.settings={...state.settings,...await api('/api/settings')};}catch(e){console.warn('Settings:',e.message);}
@@ -398,7 +504,7 @@ function exportSignal(){
 }
 async function demoToggle(on){
   state.demo=on;storageSet('sessionStorage','wifi-demo',on?'1':'0');
-  state.snapshot=null;state.deviceData=null;state.diagnostics=null;state.history={};state.selectedAP='';
+  state.snapshot=null;state.lastScanStamp=null;state.deviceData=null;state.diagnostics=null;state.history={};state.selectedAP='';
   if(!on){await loadSettings();await loadHistory();}else{state.latestSpeed=null;state.speedHistory=[];}
   fillSettingsForm();startTimer();await scan();toast(on?'Демонстрационный режим включён':'Реальное сканирование включено');
 }
@@ -406,10 +512,11 @@ function bindEvents(){
   document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
   document.addEventListener('click',async ev=>{
     const nav=ev.target.closest('[data-page]');if(nav){changePage(nav.dataset.page);return;}
+    const selectAP=ev.target.closest('[data-select-ap]');if(selectAP){state.selectedAP=selectAP.dataset.selectAp;renderSignal();return;}
     const band=ev.target.closest('[data-band]');if(band){state.band=band.dataset.band;renderChannels();return;}
     const el=ev.target.closest('[data-action]');if(!el)return;
     const action=el.dataset.action;
-    if(action==='scan')return scan();
+    if(action==='scan')return forceScan();
     if(action==='toggle-menu')return $('sidebar').classList.toggle('open');
     if(action==='notice-close')return notice('');
     if(action==='export-csv')return exportNetworks();
@@ -445,6 +552,6 @@ async function main(){
   bindEvents();
   try{let h=JSON.parse(localStorage.getItem('wifi-history-v1')||'{}');if(h&&typeof h==='object'&&!Array.isArray(h))state.history=h;}catch{}
   await loadSettings();fillSettingsForm();await loadHistory();
-  await scan();startTimer();
+  await scan();startTimer();await live();
 }
 main();

@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#0b1020">
+  <meta name="theme-color" content="#0b0b0c">
   <meta name="description" content="WiFi Analyzer PC — локальное сканирование и анализ Wi-Fi сетей в браузере.">
   <title>WiFi Analyzer PC — Мониторинг Wi-Fi</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/original.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -14,13 +15,13 @@
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <div class="brand-icon"><span class="brand-mark" data-icon="wifi"></span></div>
-      <div><div class="brand-name">WiFi<span>Analyzer</span></div><div class="brand-version">PC EDITION <span>1.0</span></div></div>
+      <div><div class="brand-name">WiFi<span>Analyzer</span></div><div class="brand-version">PC EDITION <span>1.1</span></div></div>
     </div>
     <div class="nav-label">РАБОЧАЯ ОБЛАСТЬ</div>
     <nav class="navigation" aria-label="Основное меню">
-      <button class="nav-item active" data-page="overview"><span data-icon="layout"></span><span>Обзор</span><span class="active-dot"></span></button>
+      <button class="nav-item" data-page="overview"><span data-icon="layout"></span><span>Обзор</span><span class="active-dot"></span></button>
       <button class="nav-item" data-page="networks"><span data-icon="wifi"></span><span>Wi-Fi сети</span><span class="nav-counter" id="sidebar-count">0</span></button>
-      <button class="nav-item" data-page="channels"><span data-icon="chart"></span><span>Анализ каналов</span></button>
+      <button class="nav-item active" data-page="channels"><span data-icon="chart"></span><span>Анализ каналов</span></button>
       <button class="nav-item" data-page="signal"><span data-icon="activity"></span><span>История сигнала</span></button>
       <div class="nav-separator"></div>
       <div class="nav-label nav-label-inner">ИНСТРУМЕНТЫ</div>
@@ -36,13 +37,13 @@
   </aside>
   <main class="main-content">
     <header class="topbar">
-      <div class="topbar-left"><button class="icon-btn menu-btn" data-action="toggle-menu" title="Меню"><span data-icon="menu"></span></button><div class="breadcrumb">АНАЛИТИКА <span>/</span> <span id="breadcrumb-current">Обзор</span></div></div>
-      <div class="topbar-right"><span class="live-label"><span class="live-dot"></span> ЛОКАЛЬНО</span><div class="vertical-divider"></div><span class="last-scan" id="last-scan">Ожидание сканирования</span><button class="button button-secondary button-sm" id="scan-now" data-action="scan"><span data-icon="refresh"></span><span>Сканировать</span></button></div>
+      <div class="topbar-left"><button class="icon-btn menu-btn" data-action="toggle-menu" title="Меню"><span data-icon="menu"></span></button><div class="breadcrumb">АНАЛИТИКА <span>/</span> <span id="breadcrumb-current">График каналов</span></div></div>
+      <div class="topbar-right"><span class="live-label"><span class="live-dot"></span> LIVE</span><span class="live-rssi" id="live-rssi">— dBm</span><span class="scan-progress" id="scan-progress">Сканирование…</span><div class="vertical-divider"></div><span class="last-scan" id="last-scan">Ожидание сканирования</span><button class="button button-secondary button-sm" id="scan-now" data-action="scan"><span data-icon="refresh"></span><span>Сканировать</span></button></div>
     </header>
     <div class="page-body">
       <div class="demo-banner hidden" id="demo-banner"><span data-icon="info"></span> Режим демонстрации: отображаются вымышленные сети. Реальные измерения отключены. <button data-action="demo-off">Вернуться к реальным данным</button></div>
       <div class="notice hidden" id="notice"><span data-icon="alert"></span><span id="notice-text"></span><button class="notice-close" data-action="notice-close">×</button></div>
-      <section class="view active" id="view-overview">
+      <section class="view" id="view-overview">
         <div class="page-heading"><div><div class="overline">ЦЕНТР МОНИТОРИНГА</div><h1>Обзор сети<span class="heading-accent">.</span></h1><p>Состояние подключения и беспроводной среды в реальном времени.</p></div><div class="heading-right"><span class="pill pill-online"><span class="status-bubble"></span> Мониторинг активен</span></div></div>
         <div class="hero-card" id="connection-hero"><div class="hero-loading">Получение информации о подключении…</div></div>
         <div class="metric-grid" id="metrics-grid"></div>
@@ -57,14 +58,14 @@
         <div class="stat-strip" id="network-summary"></div>
         <div class="panel table-panel"><div class="toolbar"><div class="input-wrap search-wrap"><span data-icon="search"></span><input type="search" id="network-search" placeholder="Поиск по SSID или BSSID" aria-label="Поиск по сетям"></div><select id="network-band" class="select"><option value="all">Все диапазоны</option><option value="2.4 GHz">2.4 GHz</option><option value="5 GHz">5 GHz</option><option value="6 GHz">6 GHz</option></select><select id="network-sort" class="select"><option value="signal">Сильный сигнал</option><option value="ssid">По имени</option><option value="channel">По каналу</option></select></div><div class="table-scroller"><table class="data-table"><thead><tr><th>СЕТЬ / BSSID</th><th>СИГНАЛ</th><th>ДИАПАЗОН</th><th>КАНАЛ</th><th>ЗАЩИТА</th><th></th></tr></thead><tbody id="network-rows"></tbody></table></div></div>
       </section>
-      <section class="view" id="view-channels">
-        <div class="page-heading"><div><div class="overline">ЧАСТОТНЫЙ АНАЛИЗ</div><h1>Анализ каналов<span class="heading-accent">.</span></h1><p>Пересечения, загруженность и рекомендации по настройке роутера.</p></div><div class="segmented" id="channel-bands"><button class="active" data-band="2.4 GHz">2.4 ГГц</button><button data-band="5 GHz">5 ГГц</button><button data-band="6 GHz">6 ГГц</button></div></div>
-        <div class="panel wide-chart-panel"><div class="panel-heading"><div><div class="eyebrow">СПЕКТР</div><h2>График Wi-Fi каналов</h2></div><span class="chart-note"><span class="legend-color cyan"></span> RSSI, dBm</span></div><div id="channel-chart" class="channel-svg-wrap"></div><p class="chart-caption">Каждая кривая — отдельная точка доступа. Чем выше кривая и больше пересечений, тем выше уровень помех. На Windows значения dBm оцениваются по процентам сигнала.</p></div>
+      <section class="view active" id="view-channels">
+        <div class="page-heading"><div><div class="overline">ЧАСТОТНЫЙ АНАЛИЗ</div><h1>График каналов<span class="heading-accent">.</span></h1><p>Наложение точек доступа на спектр частот — как в Android-приложении.</p></div><div class="segmented" id="channel-bands"><button class="active" data-band="2.4 GHz">2.4 ГГц</button><button data-band="5 GHz">5 ГГц</button><button data-band="6 GHz">6 ГГц</button></div></div>
+        <div class="panel wide-chart-panel"><div class="panel-heading"><div><div class="eyebrow">СПЕКТР</div><h2>График Wi-Fi каналов</h2></div><span class="chart-note"><span class="legend-color cyan"></span> RSSI, dBm</span></div><div id="channel-chart" class="channel-svg-wrap"></div><div id="channel-legend" class="chart-legend"></div><p class="chart-caption">Каждая кривая — отдельная точка доступа. Чем выше кривая и больше пересечений, тем выше уровень помех. На Windows значения dBm оцениваются по процентам сигнала.</p></div>
         <div class="two-columns channel-bottom"><div class="panel"><div class="panel-heading"><div><div class="eyebrow">РЕКОМЕНДАЦИИ</div><h2>Лучшие каналы</h2></div><span class="panel-icon green-bg" data-icon="check"></span></div><div id="channel-best"></div><p class="small-muted">Оценка ориентировочная: учитываются соседние сети и уровень их сигнала. Не учитываются все источники радиопомех.</p></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow">СТАТИСТИКА</div><h2>Загруженность каналов</h2></div></div><div id="channel-density"></div></div></div>
       </section>
       <section class="view" id="view-signal">
-        <div class="page-heading"><div><div class="overline">ВРЕМЕННОЙ ГРАФИК</div><h1>История сигнала<span class="heading-accent">.</span></h1><p>Отслеживание RSSI выбранной точки доступа при периодическом сканировании.</p></div><div class="heading-right"><button class="button button-secondary" data-action="clear-history"><span data-icon="trash"></span> Очистить историю</button></div></div>
-        <div class="panel"><div class="toolbar signal-toolbar"><div class="field-stack"><label for="signal-ap">ТОЧКА ДОСТУПА</label><select id="signal-ap" class="select select-wide"><option value="">Сначала выполните сканирование</option></select></div><div class="tracking-indicator"><span class="live-dot"></span> Сбор данных при обновлении</div></div><div class="signal-stat-row" id="signal-metrics"></div><div id="signal-chart" class="signal-svg-wrap"></div><div class="panel-foot"><span>Время измерений (локальное)</span><span>Последние 120 отсчётов</span></div></div>
+        <div class="page-heading"><div><div class="overline">ВРЕМЕННОЙ ГРАФИК</div><h1>История сигнала<span class="heading-accent">.</span></h1><p>История RSSI всех обнаруженных сетей; подключённая сеть обновляется чаще.</p></div><div class="heading-right"><button class="button button-secondary" data-action="clear-history"><span data-icon="trash"></span> Очистить историю</button></div></div>
+        <div class="panel"><div class="toolbar signal-toolbar"><div class="field-stack"><label for="signal-ap">ТОЧКА ДОСТУПА</label><select id="signal-ap" class="select select-wide"><option value="">Сначала выполните сканирование</option></select></div><div class="tracking-indicator"><span class="live-dot"></span> Сбор данных при обновлении</div></div><div class="signal-stat-row" id="signal-metrics"></div><div id="signal-chart" class="signal-svg-wrap"></div><div id="signal-legend" class="chart-legend signal-legend"></div><div class="panel-foot"><span>Время измерений (локальное)</span><span>Последние 120 отсчётов</span></div></div>
         <div class="panel"><div class="panel-heading"><div><h2>Последние измерения</h2></div><button class="text-link" data-action="export-signal"><span data-icon="download"></span> CSV</button></div><div id="signal-log" class="signal-log"></div></div>
       </section>
       <section class="view" id="view-devices">
@@ -124,7 +125,7 @@
         <div class="settings-grid">
           <div class="panel">
             <div class="panel-heading"><div><div class="eyebrow">СКАНИРОВАНИЕ</div><h2>Мониторинг</h2></div></div>
-            <div class="setting-row"><div><h3>Интервал обновления</h3><p>Частота автоматического сканирования эфира.</p></div><select id="setting-interval" class="select"><option value="5">5 сек.</option><option value="10">10 сек.</option><option value="15">15 сек.</option><option value="30">30 сек.</option><option value="60">60 сек.</option></select></div>
+            <div class="setting-row"><div><h3>Интервал обновления</h3><p>Период полного сканирования. Показания подключённой сети проверяются каждую секунду.</p></div><select id="setting-interval" class="select"><option value="2">2 сек.</option><option value="4">4 сек.</option><option value="5">5 сек.</option><option value="10">10 сек.</option><option value="15">15 сек.</option><option value="30">30 сек.</option><option value="60">60 сек.</option></select></div>
             <div class="setting-row"><div><h3>Минимальный уровень сигнала</h3><p>Слабые точки доступа будут скрыты из таблиц.</p></div><select id="setting-signal" class="select"><option value="-100">Все сети</option><option value="-90">−90 dBm</option><option value="-80">−80 dBm</option><option value="-70">−70 dBm</option><option value="-60">−60 dBm</option></select></div>
             <div class="setting-row"><div><h3>Показывать скрытые SSID</h3><p>Точки доступа без опубликованного имени.</p></div><label class="switch"><input type="checkbox" id="setting-hidden" checked><span></span></label></div>
           </div>

@@ -1,0 +1,101 @@
+/* Version 1.1 — compact Android 9.4-inspired analyzer appearance.
+   This is an independent UI, without embedded assets from the APK. */
+:root{--bg:#08090b;--sidebar:#111214;--card:#151617;--card2:#1b1c1e;--line:#333437;--line2:#28292c;--text:#f1f1f2;--muted:#b5b6b8;--muted2:#85868b;--cyan:#ffca36;--purple:#9a8cff;--blue:#74b7ff;--green:#5dd98b;--orange:#ffd16b;--red:#ff7777;--shadow:none; color-scheme:dark}
+html{background:#090909}body{background:var(--bg);font-size:13px;line-height:1.45;color:#f1f1f2}
+.app-shell{display:block;min-height:100vh}
+.sidebar{position:sticky!important;top:0!important;left:auto!important;width:100%!important;height:auto!important;min-height:58px;z-index:30;display:flex;flex-direction:row;flex-wrap:wrap;align-items:stretch;gap:0;background:#0d0d0e;border-bottom:1px solid #353535;overflow:visible;box-shadow:0 4px 20px #0007;transform:none!important}
+.brand{display:flex;align-items:center;gap:10px;margin:0!important;padding:9px 22px!important;min-width:215px;border-right:1px solid #292929}
+.brand-icon{background:#1f2124!important;border:1px solid #424345!important;border-radius:50%!important;height:36px!important;width:36px!important;color:#ffd24a!important;box-shadow:none!important}
+.brand-name{font-size:16px!important;letter-spacing:0!important;font-weight:790;color:#f2f2f2}.brand-name span{color:#ffca36!important}.brand-version{font-size:9px!important;letter-spacing:1.4px!important;color:#777!important}.brand-version span{color:#ffd34d}
+.sidebar .nav-label,.nav-label-inner,.nav-separator,.sidebar-bottom{display:none!important}
+.navigation{display:flex!important;flex:1;align-items:stretch;gap:0!important;padding:0 12px!important;min-width:0}
+.navigation .nav-item{position:relative;display:flex;align-items:center;justify-content:center;width:auto!important;min-width:0;gap:7px;padding:12px 14px!important;margin:0!important;color:#b9b9b9!important;background:transparent!important;border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;font-weight:650;font-size:12px;white-space:nowrap;transition:color .16s,background-color .16s}
+.navigation .nav-item:hover{background:#242424!important;color:#fff!important}
+.navigation .nav-item.active{color:#ffd13d!important;background:#1b1a16!important;border-bottom-color:#ffcf3c!important}
+.navigation .nav-item svg{width:17px!important;height:17px!important}
+.navigation .active-dot{display:none!important}
+.nav-counter{border-radius:10px;background:#3e3b2a!important;color:#ffdc6f!important;padding:1px 6px}
+.main-content{width:100%!important;margin-left:0!important;min-height:calc(100vh - 58px);background:#09090a}
+.topbar{height:47px!important;min-height:47px;background:#131415;border-bottom:1px solid #303032;padding:0 27px!important}
+.breadcrumb{color:#aaa;letter-spacing:.12em;font-size:10px}
+.breadcrumb span:last-child{color:#ffcb38!important}
+.topbar-right{gap:12px!important}
+.live-label{color:#61df8f!important;font-size:10px!important;letter-spacing:1.3px}
+.live-dot,.status-bubble{background:#66d98a!important;box-shadow:0 0 10px #44cb7599!important}
+.live-rssi{font-size:14px;font-weight:780;color:#ffce36;white-space:nowrap;min-width:80px;text-align:right}
+.scan-progress{font-size:10px;color:#9d9d9f;min-width:170px;text-align:right;white-space:nowrap}
+.last-scan{color:#868686!important;font-size:10px}
+.button{border-radius:7px!important;box-shadow:none!important}
+.button-secondary{border:1px solid #515151!important;background:#242425!important;color:#e8e8e8!important}
+.button-secondary:hover{background:#333!important}
+.button-primary{background:#ffcb36!important;color:#16130a!important;border:1px solid #e9b82f!important;font-weight:800!important}
+.button-primary:hover{background:#ffda61!important}
+.page-body{max-width:1600px;width:100%;margin:0 auto;padding:23px 27px 40px!important}
+.page-heading{margin-bottom:15px!important;gap:16px!important}
+.overline,.eyebrow{color:#ffcb36!important;font-size:10px!important;letter-spacing:1.3px!important}
+.page-heading h1{font-weight:800;font-size:27px!important;letter-spacing:-.8px;margin:3px 0!important}
+.heading-accent{color:#ffd038!important}
+.page-heading p{font-size:12px!important;color:#959595!important;line-height:1.5;margin:3px 0 0!important}
+.panel,.metric-card,.stat-cell{border:1px solid #383839!important;background:#151516!important;border-radius:7px!important;box-shadow:none!important}
+.panel{padding:18px 19px!important}
+.panel-heading{margin:0 0 14px!important;padding:0 0 10px!important;border-bottom:1px solid #303031}
+.panel-heading h2{font-size:14px!important;color:#f6f6f6!important;letter-spacing:0!important}
+.panel-foot{border-color:#333!important;color:#999!important}
+.muted,.small-muted,.tiny-label{color:#9d9d9f!important}
+.segmented{background:#1b1b1c!important;border:1px solid #444!important;padding:3px!important;gap:3px!important;border-radius:6px!important;box-shadow:none}
+.segmented button{padding:9px 15px!important;border-radius:4px!important;font-weight:760!important;color:#aaa!important}
+.segmented button.active{background:#ffcd3c!important;color:#171717!important;box-shadow:none!important}
+.segmented button:hover:not(.active){background:#393939!important;color:#fff!important}
+.wide-chart-panel{padding:13px 15px 11px!important;margin-bottom:15px!important}
+.wide-chart-panel>.panel-heading{padding:0 2px 9px!important;margin-bottom:8px!important}
+.chart-note{font-size:10px!important;color:#9c9c9c!important}
+.channel-svg-wrap{height:490px!important;min-height:490px!important;background:#171718!important;padding:2px!important;border:1px solid #2c2c2c;border-radius:3px}
+.channel-svg-wrap>.chart-svg{height:100%!important;width:100%!important;display:block}
+.chart-svg text{font-family:'Segoe UI',Arial,sans-serif!important}
+.chart-caption{color:#919192!important;border-top:1px solid #333;padding-top:9px;margin:7px 0 0!important;font-size:10px!important}
+.chart-legend{display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px;padding:12px 5px 9px;border-top:1px solid #333;max-height:99px;overflow:auto}
+.network-legend-item{display:flex;align-items:center;gap:6px;border:1px solid #333;background:#1f2021;color:#ddd;border-radius:4px;padding:5px 8px;font-size:11px;white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis}
+.network-legend-item i{width:8px;height:8px;border-radius:50%;flex:0 0 8px}
+.network-legend-item small{font-size:10px;color:#a2a2a4;margin-left:2px}
+.signal-legend .network-legend-item{cursor:pointer}
+.signal-legend .network-legend-item:hover,.signal-legend .network-legend-item.selected{border-color:#e5ad21;color:#ffe08f;background:#2d291d}
+.channel-bottom{gap:14px!important}
+.channel-best-row,.density-row,.network-item,.device-row{border-color:#323235!important}
+.channel-rank.top{background:#ffce3c!important;color:#171717!important}
+.channel-score,.best-main strong,.score-label strong{color:#ffca36!important}
+.score-track span,.density-bar span{background:linear-gradient(90deg,#d79516,#ffd453)!important}
+.hero-card{background:#1c1c1d!important;border:1px solid #434343!important;border-radius:7px!important}
+.hero-signal{border-color:#caa531!important;background:#282619!important;color:#ffe293!important}
+.metric-card{background:#171718!important}
+.metric-icon,.network-icon,.device-icon{background:#292618!important;color:#ffcf36!important}
+.metric-label,.metric-sub,.network-identity span{color:#a7a7aa!important}
+.metric-value,.stat-cell strong,.signal-stat strong{color:#eee!important}
+.badge{border:1px solid #414141!important;background:#262626!important;color:#cfcfcf!important}
+.badge.green{border-color:#356c46!important;color:#78e9a4!important;background:#203329!important}
+.select,.modal-input,.input-wrap,.input-wrap input{background:#252526!important;color:#eee!important;border-color:#444!important}
+.select:focus,.modal-input:focus{border-color:#ffd241!important}
+.data-table th{background:#202021!important;color:#bcbcbc!important;border-color:#3b3b3b!important}
+.data-table td{border-color:#323232!important}
+.data-table tr:hover td{background:#212122!important}
+.signal-toolbar,.signal-stat-row{margin-bottom:14px!important}
+.signal-svg-wrap{height:430px!important;min-height:430px!important;border:1px solid #323232;background:#171718;padding:2px}
+.signal-svg-wrap svg{width:100%!important;height:100%!important}
+.signal-stat{background:#202021!important;border:1px solid #3c3c3d!important;border-radius:6px!important}
+.signal-log-item{background:#242424!important;border-color:#3d3d3d!important}
+.tracking-indicator{color:#6cdb90!important}
+.privacy-caption,.information-card{background:#24221a!important;color:#bcb4a3!important;border-color:#4b4639!important}
+.demo-banner{background:#312a1a!important;color:#f8dc99!important;border-color:#8e7534!important}
+.demo-banner button,.text-link{color:#ffcd39!important}
+.notice{background:#322819!important;border-color:#8a5c2b!important;color:#f6d5a0!important}
+.app-footer{border-color:#2c2c2d!important;color:#767676!important}
+/* Compact phone layout retains the same tab-based navigation as Android. */
+@media(max-width:1280px){.brand{min-width:184px!important;padding:9px 11px!important}.navigation{padding:0 4px!important}.navigation .nav-item{padding:11px 9px!important;font-size:11px}.page-body{padding:18px 16px!important}}
+@media(max-width:1000px){.sidebar{display:block!important}.brand{height:52px!important;border:0!important;border-bottom:1px solid #303030}.navigation{width:100%;display:flex!important;flex-wrap:nowrap!important;overflow:auto!important;scrollbar-width:thin}.navigation .nav-item{flex:0 0 auto!important;height:44px!important}.topbar{padding:0 14px!important}.scan-progress{display:none}.channel-svg-wrap{height:440px!important;min-height:440px!important}.signal-svg-wrap{height:400px!important;min-height:400px!important}}
+@media(max-width:600px){.page-body{padding:12px 9px 24px!important}.page-heading h1{font-size:22px!important}.page-heading{flex-direction:column;align-items:stretch!important}.navigation .nav-item{font-size:10px!important;padding:9px 10px!important}.navigation .nav-item svg{width:15px!important}.channel-svg-wrap{height:360px!important;min-height:360px!important}.signal-svg-wrap{height:330px!important;min-height:330px!important}.wide-chart-panel{padding:10px 8px!important}.live-rssi{font-size:12px;min-width:0}.topbar .breadcrumb{display:none}.last-scan{display:none}.segment{width:100%}.segmented button{padding:7px 10px!important}}
+/* Explicit direction overrides legacy column-navigation rules. */
+.sidebar{flex-direction:row!important;flex-wrap:nowrap!important}
+.navigation{flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important}
+@media(max-width:1000px){.sidebar{flex-direction:column!important}.navigation{flex-direction:row!important;flex-wrap:nowrap!important}}
+
+/* The desktop/mobile navigation is already visible; no overlay menu needed. */
+.menu-btn{display:none!important}

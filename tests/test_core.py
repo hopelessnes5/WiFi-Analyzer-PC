@@ -59,3 +59,50 @@ class TestWiFiCore(unittest.TestCase):
         self.assertEqual(n['band'],'2.4 GHz')
 
 if __name__=='__main__':unittest.main()
+
+class TestFastMonitoring(unittest.TestCase):
+    def test_windows_native_bss_layout(self):
+        import ctypes
+        import native_wifi
+        self.assertEqual(ctypes.sizeof(native_wifi.WLAN_BSS_ENTRY), 360)
+        self.assertEqual(native_wifi.WLAN_BSS_ENTRY.ulChCenterFrequency.offset, 92)
+        self.assertEqual(native_wifi.WLAN_BSS_ENTRY.ulIeSize.offset, 356)
+        self.assertEqual(native_wifi.channel_for_mhz(2412), 1)
+        self.assertEqual(native_wifi.channel_for_mhz(5180), 36)
+        self.assertEqual(native_wifi.channel_for_mhz(6135), 37)
+
+    def test_native_rssi_replaces_approximation(self):
+        bss = [{'ssid':'MyNet','bssid':'12:34:56:78:9A:BC','dbm':-57.0,'frequency':5220,'channel':44,'estimated':False}]
+        with patch.object(app, 'PLATFORM', 'windows'), \
+             patch.object(app, 'command', return_value=(WINDOWS_RESULT, 0)), \
+             patch.object(app.native_wifi, 'read_bss', return_value=bss):
+            result, error = app.get_scan()
+        target = next(n for n in result if n['bssid'] == '12:34:56:78:9A:BC')
+        self.assertEqual(target['dbm'], -57.0)
+        self.assertFalse(target['estimated'])
+
+    def test_live_signal_reports_multiple_bss_observations(self):
+        raw = '''SSID : MyNet\nBSSID : 12:34:56:78:9A:BC\nSignal : 80%\nChannel : 44'''
+        bss = [{'bssid':'12:34:56:78:9A:BC','dbm':-53.0, 'frequency':5220, 'channel':44}]
+        with patch.object(app, 'PLATFORM', 'windows'), \
+             patch.object(app, 'command', return_value=(raw, 0)), \
+             patch.object(app.native_wifi, 'read_bss', return_value=bss):
+            signal = app.live_signal()
+        self.assertEqual(signal['connected']['dbm'], -53.0)
+        self.assertFalse(signal['estimated'])
+        self.assertEqual(len(signal['network_updates']), 1)
+
+    def test_full_scan_cache_responds_without_waiting(self):
+        import time
+        cache = app.ScanCache(4)
+        with patch.object(app, 'snapshot', side_effect=lambda: (time.sleep(0.3) or {
+            'timestamp':'2026-11-07T00:00:00Z','networks':[], 'error':'test'})):
+            cache.start()
+            begin = time.monotonic()
+            value = cache.get()
+            elapsed = time.monotonic()-begin
+            self.assertLess(elapsed, .08)
+            self.assertTrue(value['scan_in_progress'])
+            cache.stop.set()
+            cache.wake.set()
+            cache.thread.join(1)

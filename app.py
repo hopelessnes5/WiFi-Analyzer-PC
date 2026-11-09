@@ -21,6 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
+import native_wifi
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -29,7 +30,7 @@ WEB = ROOT / 'web'
 DATA = ROOT / 'data'
 DATA.mkdir(exist_ok=True)
 LOCK = threading.Lock()
-APP_VERSION = '1.0.0'
+APP_VERSION = '1.1.0'
 PLATFORM = 'windows' if sys.platform.startswith('win') else 'macos' if sys.platform == 'darwin' else 'linux'
 MAC_RE = re.compile(r'(?i)\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b')
 IP_RE = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b')
@@ -207,6 +208,20 @@ def mac_scan():
 def get_scan():
     fn = {'windows': windows_scan, 'linux': linux_scan, 'macos': mac_scan}[PLATFORM]
     networks, error = fn()
+    if PLATFORM == 'windows':
+        # Native WLAN provides true BSS RSSI where the adapter permits it.
+        native = native_wifi.read_bss()
+        existing = {n['bssid']: n for n in networks}
+        for item in native:
+            bssid = item['bssid']
+            if bssid in existing:
+                existing[bssid].update({k: item[k] for k in ('dbm','estimated','frequency','channel')})
+                existing[bssid]['band'] = band_for(item['frequency'],item['channel'])
+            else:
+                networks.append(normalize_network(item['ssid'], bssid, item['dbm'],
+                                                item['channel'], item['frequency'],
+                                                estimated=False))
+        if networks: error = None
     # Some adapters return multiple records of the same BSSID.
     seen = {}
     for n in networks:
@@ -332,6 +347,121 @@ def snapshot():
     return {'timestamp': datetime.now(timezone.utc).isoformat(), 'platform': PLATFORM, 'version': APP_VERSION,
             'networks': nets, 'info': info, 'channel_scores': channel_scores(nets, info['connected']),
             'scan_ms': round((time.monotonic() - started) * 1000), 'error': error}
+
+
+
+# Full AP enumeration is slow and may be throttled by the adapter/OS. Never
+# run it on the HTTP request thread. Clients receive the latest completed scan.
+class ScanCache:
+    def __init__(self, interval=4):
+        self.interval = max(2, min(60, int(interval)))
+        self.lock = threading.Lock()
+        self.latest = None
+        self.completed_at = 0
+        self.scanning = False
+        self.wake = threading.Event()
+        self.stop = threading.Event()
+        self.thread = None
+
+    def start(self):
+        if self.thread is None:
+            self.wake.clear()
+            self.thread = threading.Thread(target=self._run, name='wifi-scanner', daemon=True)
+            self.thread.start()
+
+    def configure(self, seconds):
+        with self.lock: self.interval = max(2, min(60, int(seconds)))
+        self.wake.set()
+
+    def request_refresh(self):
+        self.wake.set()
+
+    def get(self):
+        with self.lock:
+            latest = self.latest.copy() if self.latest is not None else {
+                'timestamp': None, 'platform': PLATFORM, 'version': APP_VERSION,
+                'networks': [], 'info': {'connected': None}, 'channel_scores': {},
+                'scan_ms': 0, 'error': None}
+            latest['scan_in_progress'] = self.scanning or self.latest is None
+            latest['refresh_seconds'] = self.interval
+            latest['age_seconds'] = (max(0, round(time.time() - self.completed_at, 2))
+                                     if self.latest is not None else None)
+            return latest
+
+    def _run(self):
+        self.completed_at = 0
+        while not self.stop.is_set():
+            with self.lock: self.scanning = True
+            try:
+                fresh = snapshot()
+            except Exception as exc:
+                fresh = {'timestamp': datetime.now(timezone.utc).isoformat(),
+                         'platform': PLATFORM, 'version': APP_VERSION, 'networks': [],
+                         'info': {'connected': None}, 'channel_scores': {},
+                         'error': str(exc), 'scan_ms': 0}
+            with self.lock:
+                # Keep last successful scan if a transient call fails.
+                if fresh['networks'] or self.latest is None:
+                    self.latest = fresh
+                elif fresh.get('error'):
+                    self.latest = {**self.latest, 'error': fresh['error']}
+                self.completed_at = time.time()
+                self.scanning = False
+                delay = self.interval
+            self.wake.wait(delay)
+            self.wake.clear()
+
+
+SCAN_CACHE = ScanCache()
+
+
+def live_signal():
+    # Fast read of connected Wi-Fi AP only; never claims a fresh full scan.
+    value = {'timestamp': datetime.now(timezone.utc).isoformat(),
+             'connected': None, 'estimated': PLATFORM == 'windows'}
+    if PLATFORM == 'windows':
+        raw, rc = command(['netsh', 'wlan', 'show', 'interfaces'], timeout=5)
+        if rc: return value
+        found = {}
+        for line in raw.splitlines():
+            if ':' not in line: continue
+            key, content = (v.strip() for v in line.split(':', 1))
+            key = key.lower()
+            if key == 'ssid': found['ssid'] = content
+            elif key == 'bssid' and MAC_RE.fullmatch(content): found['bssid'] = content.upper().replace('-', ':')
+            elif any(t in key for t in ('signal', 'сигнал', 'señal')):
+                m = re.search(r'(\d+)\s*%', content)
+                if m: found['dbm'] = dbm_from_percent(int(m.group(1)))
+            elif any(t in key for t in ('channel', 'канал', 'kanal', 'canal')):
+                m = re.search(r'\d+', content)
+                if m: found['channel'] = int(m.group())
+        if found.get('bssid'):
+            value['connected'] = found
+        bss = native_wifi.read_bss()
+        if bss:
+            value['network_updates'] = bss
+            match = next((n for n in bss if n['bssid'] == found.get('bssid')), None)
+            if match and value['connected']:
+                value['connected'].update({'dbm': match['dbm'], 'channel': match['channel']})
+                value['estimated'] = False
+    elif PLATFORM == 'linux' and shutil.which('iw'):
+        raw, rc = command(['nmcli', '-t', '-f', 'DEVICE,TYPE,STATE', 'dev', 'status'], timeout=4)
+        iface = next((v[0] for line in raw.splitlines() if len(v := split_nmcli(line)) >= 3 and v[1] == 'wifi' and v[2].startswith('connected')), None)
+        if iface:
+            link, rc = command(['iw', 'dev', iface, 'link'], timeout=3)
+            b = re.search(r'Connected to\s+(' + MAC_RE.pattern + ')', link, re.I)
+            d = re.search(r'signal:\s*(-?\d+(?:\.\d+)?)', link)
+            if b and d: value['connected'] = {'bssid': b.group(1).upper(), 'dbm': float(d.group(1))}
+            value['estimated'] = False
+    elif PLATFORM == 'macos':
+        airport = '/System/Library/PrivateFrameworks/Apple80211.framework/Versions/Current/Resources/airport'
+        if os.path.isfile(airport):
+            raw, rc = command([airport, '-I'], timeout=4)
+            b = re.search(r'(?mi)^\s*BSSID:\s*(' + MAC_RE.pattern + ')', raw)
+            d = re.search(r'(?mi)^\s*agrCtlRSSI:\s*(-?\d+)', raw)
+            if b and d: value['connected'] = {'bssid': b.group(1).upper(), 'dbm': float(d.group(1))}
+            value['estimated'] = False
+    return value
 
 
 def arp_entries():
@@ -496,9 +626,9 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
-    server_version = 'WiFiAnalyzerPC/1.0'
+    server_version = 'WiFiAnalyzerPC/1.1'
     def log_message(self, fmt, *args):
-        if not self.path.startswith('/api/snapshot'):
+        if not (self.path.startswith('/api/snapshot') or self.path.startswith('/api/live')):
             print('[HTTP]', fmt % args)
 
     def send(self, status, value, content_type='application/json; charset=utf-8'):
@@ -516,12 +646,13 @@ class Handler(BaseHTTPRequestHandler):
         if not self.trusted_request(): return
         path = urllib.parse.urlsplit(self.path).path
         try:
-            if path == '/api/snapshot': return self.send(200, snapshot())
+            if path == '/api/snapshot': return self.send(200, SCAN_CACHE.get())
+            if path == '/api/live': return self.send(200, live_signal())
             if path == '/api/devices': return self.send(200, scan_devices())
             if path == '/api/speed/history': return self.send(200, read_json(DATA / 'speed_history.json', []))
-            if path == '/api/settings': return self.send(200, read_json(DATA / 'settings.json', {'aliases': {}, 'refresh_seconds': 10, 'min_signal': -100, 'hidden': True}))
+            if path == '/api/settings': return self.send(200, read_json(DATA / 'settings.json', {'aliases': {}, 'refresh_seconds': 4, 'min_signal': -100, 'hidden': True}))
             if path == '/api/health': return self.send(200, {'ok': True, 'platform': PLATFORM, 'version': APP_VERSION})
-            files = {'/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css'}
+            files = {'/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css', '/original.css': 'original.css'}
             if path in files:
                 filename = WEB / files[path]
                 if not filename.is_file(): return self.send(404, {'error': 'Файл не найден'})
@@ -536,6 +667,9 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         # No network-wide listener; routes are reachable only from localhost.
         try:
+            if path == '/api/snapshot/refresh':
+                SCAN_CACHE.request_refresh()
+                return self.send(200, {'queued': True})
             if path == '/api/devices/scan': return self.send(200, scan_devices(active=True))
             if path == '/api/diagnostics': return self.send(200, diagnostics())
             if path == '/api/speed/run': return self.send(200, speed_test())
@@ -548,10 +682,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(aliases, dict) or len(aliases) > 300:
                     return self.send(400, {'error': 'Неверный формат псевдонимов'})
                 data = {'aliases': {str(k)[:100]: str(v)[:100] for k, v in aliases.items()},
-                        'refresh_seconds': max(5, min(60, int(obj.get('refresh_seconds', 10)))),
+                        'refresh_seconds': max(2, min(60, int(obj.get('refresh_seconds', 4)))),
                         'min_signal': max(-100, min(-30, int(obj.get('min_signal', -100)))),
                         'hidden': bool(obj.get('hidden', True))}
                 with LOCK: write_json(DATA / 'settings.json', data)
+                SCAN_CACHE.configure(data['refresh_seconds'])
                 return self.send(200, data)
             return self.send(404, {'error': 'Неизвестный маршрут'})
         except ValueError as exc: return self.send(400, {'error': str(exc)})
@@ -568,6 +703,8 @@ def main():
     except OSError as exc:
         print(f'Не удалось запустить сервер: {exc}', file=sys.stderr)
         raise SystemExit(1)
+    SCAN_CACHE.configure(read_json(DATA / 'settings.json', {}).get('refresh_seconds', 4))
+    SCAN_CACHE.start()
     url = f'http://127.0.0.1:{args.port}'
     print(f'WiFi Analyzer PC {APP_VERSION} · {PLATFORM}')
     print(f'Откройте {url} (Ctrl+C для выхода). Доступ только с этого компьютера.')
@@ -578,6 +715,8 @@ def main():
     except KeyboardInterrupt:
         print('\nСервер остановлен.')
     finally:
+        SCAN_CACHE.stop.set()
+        SCAN_CACHE.wake.set()
         server.server_close()
 
 
