@@ -1,153 +1,163 @@
 <!DOCTYPE html>
+
 <html lang="ru">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#0b0b0c">
-  <meta name="description" content="WiFi Analyzer PC — локальное сканирование и анализ Wi-Fi сетей в браузере.">
-  <title>WiFi Analyzer PC — Мониторинг Wi-Fi</title>
-  <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/original.css">
-  <script src="/app.js" defer></script>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<meta content="#111318" name="theme-color"/>
+<meta content="WiFi Analyzer PC — локальное сканирование и анализ Wi-Fi сетей в браузере." name="description"/>
+<title>WiFi Analyzer PC — Мониторинг Wi-Fi</title>
+<link href="/styles.css" rel="stylesheet"/>
+<link href="/original.css" rel="stylesheet"/>
+<link href="/material.css" rel="stylesheet"/>
+<script defer="" src="/app.js"></script>
 </head>
 <body>
 <a class="skip-link" href="#main-dashboard">Перейти к содержимому</a>
 <div class="app-shell">
-  <aside class="sidebar" id="sidebar">
-    <div class="brand">
-      <div class="brand-icon"><span class="brand-mark" data-icon="wifi"></span></div>
-      <div><div class="brand-name">WiFi<span>Analyzer</span></div><div class="brand-version">PC EDITION <span>1.3</span></div></div>
-    </div>
-    <div class="nav-label">РАБОЧАЯ ОБЛАСТЬ</div>
-    <nav class="navigation" aria-label="Основное меню">
-      <button class="nav-item" data-page="overview"><span data-icon="layout"></span><span>Обзор</span><span class="active-dot"></span></button>
-      <button class="nav-item" data-page="networks"><span data-icon="wifi"></span><span>Wi-Fi сети</span><span class="nav-counter" id="sidebar-count">0</span></button>
-      <button class="nav-item active" data-page="channels"><span data-icon="chart"></span><span>Анализ каналов</span></button>
-      <button class="nav-item" data-page="signal"><span data-icon="activity"></span><span>История сигнала</span></button>
-      <div class="nav-separator"></div>
-      <div class="nav-label nav-label-inner">ИНСТРУМЕНТЫ</div>
-      <button class="nav-item" data-page="devices"><span data-icon="devices"></span><span>Устройства в сети</span></button>
-      <button class="nav-item" data-page="diagnostics"><span data-icon="shield"></span><span>Диагностика</span></button>
-      <button class="nav-item" data-page="speed"><span data-icon="gauge"></span><span>Тест скорости</span></button>
-      <button class="nav-item" data-page="settings"><span data-icon="settings"></span><span>Настройки</span></button>
-    </nav>
-    <div class="sidebar-bottom">
-      <div class="monitor-card"><div class="monitor-top"><span class="status-bubble" id="sidebar-status-dot"></span><span id="sidebar-state">Определение сети…</span></div><p id="sidebar-ssid">Подключение к адаптеру</p><div class="monitor-foot"><span data-icon="monitor"></span><span id="sidebar-platform">ПК</span></div></div>
-      <div class="sidebar-disclaimer">Данные обрабатываются локально.<br>Сервер доступен только на этом ПК.</div>
-    </div>
-  </aside>
-  <main class="main-content" id="main-dashboard">
-    <header class="topbar">
-      <div class="topbar-left"><button class="icon-btn menu-btn" data-action="toggle-menu" title="Меню"><span data-icon="menu"></span></button><div class="breadcrumb">АНАЛИТИКА <span>/</span> <span id="breadcrumb-current">График каналов</span></div></div>
-      <div class="topbar-right"><label class="adapter-top" for="adapter-select">Wi-Fi адаптер <select class="select" id="adapter-select" aria-label="Адаптер для сканирования"><option value="">Все адаптеры (авто)</option></select></label><span class="live-label"><span class="live-dot"></span> LIVE</span><span class="live-rssi" id="live-rssi" aria-live="off">— dBm</span><span class="scan-progress" id="scan-progress">Сканирование…</span><div class="vertical-divider"></div><span class="last-scan" id="last-scan">Ожидание сканирования</span><button class="button button-secondary button-sm" id="scan-now" data-action="scan"><span data-icon="refresh"></span><span>Сканировать</span></button></div>
-    </header>
-    <div class="page-body">
-      <div class="telemetry" aria-label="Состояние Wi-Fi в реальном времени">
-        <div class="telemetry-cell"><label>СОЕДИНЕНИЕ</label><strong id="ctx-connect">Получение данных…</strong></div>
-        <div class="telemetry-cell"><label>ИСТОЧНИК ДАННЫХ</label><strong id="ctx-adapter" title="Выбранный Wi-Fi-адаптер">Автоматический выбор</strong></div>
-        <div class="telemetry-cell"><label>ШЛЮЗ / РОУТЕР</label><strong id="ctx-gateway">—</strong></div>
-        <div class="telemetry-cell"><label>ТОЧЕК ДОСТУПА</label><strong id="ctx-networks">—</strong></div>
-      </div>
-      <div class="demo-banner hidden" id="demo-banner"><span data-icon="info"></span> Режим демонстрации: отображаются вымышленные сети. Реальные измерения отключены. <button data-action="demo-off">Вернуться к реальным данным</button></div>
-      <div class="notice hidden" id="notice" role="alert"><span data-icon="alert"></span><span id="notice-text"></span><button class="notice-close" data-action="notice-close">×</button></div>
-      <section class="view" id="view-overview">
-        <div class="page-heading"><div><div class="overline">ЦЕНТР МОНИТОРИНГА</div><h1>Обзор сети<span class="heading-accent">.</span></h1><p>Состояние подключения и беспроводной среды в реальном времени.</p></div><div class="heading-right"><span class="pill pill-online"><span class="status-bubble"></span> Мониторинг активен</span></div></div>
-        <div class="hero-card" id="connection-hero"><div class="hero-loading">Получение информации о подключении…</div></div>
-        <div class="metric-grid" id="metrics-grid"></div>
-        <div class="two-columns overview-charts">
-          <div class="panel"><div class="panel-heading"><div><div class="eyebrow">РАСПРЕДЕЛЕНИЕ</div><h2>Каналы поблизости</h2></div><span class="tiny-label">Количество точек доступа</span></div><div class="mini-channel-chart" id="overview-chart"></div><div class="panel-foot"><span class="legend-color cyan"></span> Активность в диапазоне <strong id="overview-band-name">2.4 GHz</strong><button class="text-link" data-page="channels">Подробный график <span data-icon="arrow"></span></button></div></div>
-          <div class="panel"><div class="panel-heading"><div><div class="eyebrow">УМНЫЙ АНАЛИЗ</div><h2>Оптимальный канал</h2></div><span class="panel-icon purple-bg" data-icon="sparkles"></span></div><div id="overview-best"></div></div>
-        </div>
-        <div class="panel network-overview"><div class="panel-heading"><div><div class="eyebrow">ОКРУЖЕНИЕ</div><h2>Сильнейшие сети рядом</h2></div><button class="text-link" data-page="networks">Показать все <span data-icon="arrow"></span></button></div><div id="overview-networks"></div></div>
-      </section>
-      <section class="view" id="view-networks">
-        <div class="page-heading"><div><div class="overline">РАДИОЭФИР</div><h1>Wi-Fi сети<span class="heading-accent">.</span></h1><p>Точки доступа, уровень сигнала, частоты и параметры защиты.</p></div><button class="button button-secondary" data-action="export-csv"><span data-icon="download"></span> Экспорт CSV</button></div>
-        <div class="stat-strip" id="network-summary"></div>
-        <div class="panel table-panel"><div class="toolbar"><div class="input-wrap search-wrap"><span data-icon="search"></span><input type="search" id="network-search" placeholder="Поиск по SSID или BSSID" aria-label="Поиск по сетям"></div><select id="network-band" class="select"><option value="all">Все диапазоны</option><option value="2.4 GHz">2.4 GHz</option><option value="5 GHz">5 GHz</option><option value="6 GHz">6 GHz</option></select><select id="network-sort" class="select"><option value="signal">Сильный сигнал</option><option value="ssid">По имени</option><option value="channel">По каналу</option></select></div><div class="table-scroller"><table class="data-table"><thead><tr><th>СЕТЬ / BSSID</th><th>СИГНАЛ</th><th>ДИАПАЗОН</th><th>КАНАЛ</th><th>ЗАЩИТА</th><th></th></tr></thead><tbody id="network-rows"></tbody></table></div></div>
-      </section>
-      <section class="view active" id="view-channels">
-        <div class="page-heading"><div><div class="overline">ЧАСТОТНЫЙ АНАЛИЗ</div><h1>График каналов<span class="heading-accent">.</span></h1><p>Наложение точек доступа на спектр частот — как в Android-приложении.</p></div><div class="segmented" id="channel-bands"><button class="active" data-band="2.4 GHz">2.4 ГГц</button><button data-band="5 GHz">5 ГГц</button><button data-band="6 GHz">6 ГГц</button></div></div>
-        <div class="panel wide-chart-panel"><div class="panel-heading"><div><div class="eyebrow">СПЕКТР · LIVE</div><h2>График Wi-Fi каналов</h2></div><div class="chart-heading-right"><span class="chart-count" id="chart-count">0 сетей</span><span class="chart-note"><span class="legend-color cyan"></span> RSSI · dBm</span></div></div><div id="channel-chart" class="channel-svg-wrap" aria-label="Диаграмма распределения точек доступа"></div><div id="channel-legend" class="chart-legend"></div><p class="chart-caption">Каждая кривая — отдельная точка доступа. Чем выше кривая и больше пересечений, тем выше уровень помех. На Windows значения dBm оцениваются по процентам сигнала.</p></div>
-        <div class="two-columns channel-bottom"><div class="panel"><div class="panel-heading"><div><div class="eyebrow">РЕКОМЕНДАЦИИ</div><h2>Лучшие каналы</h2></div><span class="panel-icon green-bg" data-icon="check"></span></div><div id="channel-best"></div><p class="small-muted">Оценка ориентировочная: учитываются соседние сети и уровень их сигнала. Не учитываются все источники радиопомех.</p></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow">СТАТИСТИКА</div><h2>Загруженность каналов</h2></div></div><div id="channel-density"></div></div></div>
-      </section>
-      <section class="view" id="view-signal">
-        <div class="page-heading"><div><div class="overline">ВРЕМЕННОЙ ГРАФИК</div><h1>История сигнала<span class="heading-accent">.</span></h1><p>История RSSI всех обнаруженных сетей; подключённая сеть обновляется чаще.</p></div><div class="heading-right"><button class="button button-secondary" data-action="clear-history"><span data-icon="trash"></span> Очистить историю</button></div></div>
-        <div class="panel"><div class="toolbar signal-toolbar"><div class="field-stack"><label for="signal-ap">ТОЧКА ДОСТУПА</label><select id="signal-ap" class="select select-wide"><option value="">Сначала выполните сканирование</option></select></div><div class="tracking-indicator"><span class="live-dot"></span> Сбор данных при обновлении</div></div><div class="signal-stat-row" id="signal-metrics"></div><div id="signal-chart" class="signal-svg-wrap"></div><div id="signal-legend" class="chart-legend signal-legend"></div><div class="panel-foot"><span>Время измерений (локальное)</span><span>Последние 120 отсчётов</span></div></div>
-        <div class="panel"><div class="panel-heading"><div><h2>Последние измерения</h2></div><button class="text-link" data-action="export-signal"><span data-icon="download"></span> CSV</button></div><div id="signal-log" class="signal-log"></div></div>
-      </section>
-      <section class="view" id="view-devices">
-        <div class="page-heading"><div><div class="overline">ЛОКАЛЬНАЯ СЕТЬ</div><h1>Кто подключён<span class="heading-accent">.</span></h1><p>Устройства из ARP-таблицы и активный поиск в вашей подсети.</p></div><button class="button button-primary" data-action="devices-scan" id="devices-scan"><span data-icon="search"></span> Найти устройства</button></div>
-        <div class="stat-strip" id="device-summary"></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow">УСТРОЙСТВА</div><h2>Обнаруженные хосты</h2></div><button class="text-link" data-action="devices-refresh"><span data-icon="refresh"></span> Обновить ARP</button></div><div id="devices-list"></div></div>
-        <div class="information-card"><span data-icon="info"></span><p>Поиск выполняется только по локальной IPv4-подсети /24. Некоторые устройства скрывают ответ на ping, поэтому список может быть неполным. Это не список клиентов из панели администратора роутера.</p></div>
-      </section>
-      <section class="view" id="view-diagnostics">
-        <div class="page-heading">
-          <div><div class="overline">ПРОВЕРКА СОЕДИНЕНИЯ</div><h1>Диагностика<span class="heading-accent">.</span></h1><p>Проверка IPv4, шлюза, DNS, TCP-подключения и HTTPS.</p></div>
-          <button class="button button-primary" data-action="diagnose" id="diagnose-btn"><span data-icon="play"></span> Запустить проверку</button>
-        </div>
-        <div class="two-columns diagnostics-layout">
-          <div class="panel">
-            <div class="panel-heading"><div><div class="eyebrow">РЕЗУЛЬТАТЫ</div><h2>Проверки подключения</h2></div><div id="diag-status" class="small-muted">Не запускалось</div></div>
-            <div id="diagnostics-list" class="diagnostics-list"><div class="empty-content"><span data-icon="shield"></span><h3>Проверка ещё не запускалась</h3><p>Нажмите «Запустить проверку», чтобы получить реальные результаты.</p></div></div>
-          </div>
-          <div class="panel">
-            <div class="panel-heading"><div><div class="eyebrow">ИНФОРМАЦИЯ</div><h2>Сетевые параметры</h2></div></div>
-            <div id="diagnostics-info"></div>
-            <div class="divider-soft"></div>
-            <h3 class="small-section-title">Панель управления роутером</h3>
-            <div id="router-access"></div>
-          </div>
-        </div>
-      </section>
-      <section class="view" id="view-speed">
-        <div class="page-heading"><div><div class="overline">ИЗМЕРЕНИЕ СОЕДИНЕНИЯ</div><h1>Тест скорости<span class="heading-accent">.</span></h1><p>Официальный тест 2ip.io и отдельная задержка до локального маршрутизатора.</p></div><a class="button button-secondary" href="https://2ip.io/ru/speed/" target="_blank" rel="noopener noreferrer"><span data-icon="external"></span> Открыть на 2ip.io</a></div>
-        <div class="speed-new-layout">
-          <div class="panel speed-2ip-panel">
-            <div class="panel-heading"><div><div class="eyebrow">ИНТЕРНЕТ</div><h2>Тест скорости 2ip.io</h2></div><span class="small-muted">Виджет 2ip.io</span></div>
-            <div class="speed-2ip-frame"><iframe id="speed-2ip-widget" title="Официальный тест скорости 2ip.io" src="https://2ip.io/ru/speed-widget/" loading="lazy" referrerpolicy="no-referrer" allow="fullscreen"></iframe></div>
-            <p class="small-muted">Для запуска теста нажмите кнопку внутри виджета. Если страница не загрузилась, откройте 2ip.io в новой вкладке. Результаты измеряет и отображает 2ip.io, приложение не считывает их из стороннего iframe.</p>
-          </div>
-          <div class="panel speed-router-panel">
-            <div class="panel-heading"><div><div class="eyebrow">ЛОКАЛЬНАЯ СЕТЬ</div><h2>Пинг до роутера</h2></div><button class="button button-secondary button-sm" id="router-ping-button" data-action="ping-router"><span data-icon="refresh"></span> Проверить</button></div>
-            <div class="router-latency"><strong id="router-ping-value">—</strong><span>мс · ICMP</span></div>
-            <div class="router-ping-state" id="router-ping-state">Ожидание измерения</div>
-            <div class="divider-soft"></div>
-            <div id="speed-router-details"></div>
-            <p class="small-muted" style="margin-top:16px">Пинг выполняется с этого ПК к IPv4-шлюзу выбранного адаптера. Отсутствие ICMP-ответа не обязательно означает неисправность роутера.</p>
-          </div>
-        </div>
-      </section>
-      <section class="view" id="view-settings">
-        <div class="page-heading">
-          <div><div class="overline">ПЕРСОНАЛИЗАЦИЯ</div><h1>Настройки<span class="heading-accent">.</span></h1><p>Интервал мониторинга, отображение сетей и локальные псевдонимы.</p></div>
-          <button class="button button-primary" data-action="save-settings"><span data-icon="check"></span> Сохранить</button>
-        </div>
-        <div class="settings-grid">
-          <div class="panel">
-            <div class="panel-heading"><div><div class="eyebrow">СКАНИРОВАНИЕ</div><h2>Мониторинг</h2></div></div>
-            <div class="setting-row"><div><h3>Wi-Fi-адаптер</h3><p>Источник сканирования и маршрута к роутеру. Можно выбрать конкретное устройство.</p></div><select id="setting-adapter" class="select"><option value="">Все адаптеры (авто)</option></select></div>
-            <div class="setting-row"><div><h3>Интервал обновления</h3><p>Период полного сканирования. Показания подключённой сети проверяются каждую секунду.</p></div><select id="setting-interval" class="select"><option value="2">2 сек.</option><option value="4">4 сек.</option><option value="5">5 сек.</option><option value="10">10 сек.</option><option value="15">15 сек.</option><option value="30">30 сек.</option><option value="60">60 сек.</option></select></div>
-            <div class="setting-row"><div><h3>Минимальный уровень сигнала</h3><p>Слабые точки доступа будут скрыты из таблиц.</p></div><select id="setting-signal" class="select"><option value="-100">Все сети</option><option value="-90">−90 dBm</option><option value="-80">−80 dBm</option><option value="-70">−70 dBm</option><option value="-60">−60 dBm</option></select></div>
-            <div class="setting-row"><div><h3>Показывать скрытые SSID</h3><p>Точки доступа без опубликованного имени.</p></div><label class="switch"><input type="checkbox" id="setting-hidden" checked><span></span></label></div>
-          </div>
-          <div class="panel">
-            <div class="panel-heading"><div><div class="eyebrow">ИМЕНА СЕТЕЙ</div><h2>Псевдонимы SSID</h2></div><button class="text-link" data-action="alias-add">Добавить <span data-icon="plus"></span></button></div>
-            <p class="small-muted">Переименуйте сети для удобства. Настоящее имя SSID не изменится.</p>
-            <div id="alias-list" class="alias-list"></div>
-          </div>
-          <div class="panel">
-            <div class="panel-heading"><div><div class="eyebrow">РЕЖИМ РАБОТЫ</div><h2>Источник данных</h2></div></div>
-            <div class="setting-row"><div><h3>Демонстрационные данные</h3><p>Пример интерфейса без доступа к Wi-Fi. Все показатели помечены как тестовые.</p></div><button class="button button-secondary" data-action="demo-toggle" id="demo-button">Включить демо</button></div>
-            <div class="divider-soft"></div>
-            <div class="privacy-caption"><span data-icon="lock"></span> Результаты сканирования не отправляются разработчику. Веб-сервер доступен только по адресу 127.0.0.1. Тест скорости обращается к внешнему серверу по запросу пользователя.</div>
-          </div>
-        </div>
-      </section>
-      <footer class="app-footer"><span>WiFi Analyzer PC · Локальное приложение</span><span id="footer-info">Python + Browser · 127.0.0.1</span></footer>
-    </div>
-  </main>
+<aside class="sidebar" id="sidebar">
+<div class="brand">
+<div class="brand-icon"><span class="brand-mark" data-icon="wifi"></span></div>
+<div><div class="brand-name">WiFi<span>Analyzer</span></div><div class="brand-version">MATERIAL <span>1.4</span></div></div>
 </div>
-<div class="modal-backdrop hidden" id="alias-modal" role="dialog" aria-modal="true" aria-labelledby="alias-modal-title"><div class="modal"><div class="modal-head"><h2 id="alias-modal-title">Псевдоним сети</h2><button class="icon-btn" data-action="alias-close" aria-label="Закрыть">×</button></div><label for="alias-ssid">SSID (точное имя сети)</label><input id="alias-ssid" class="modal-input" placeholder="Имя сети"><label for="alias-name">Ваш псевдоним</label><input id="alias-name" class="modal-input" placeholder="Например: Домашний роутер"><div class="modal-footer"><button class="button button-secondary" data-action="alias-close">Отмена</button><button class="button button-primary" data-action="alias-save">Сохранить</button></div></div></div>
-<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<div class="nav-label">РАБОЧАЯ ОБЛАСТЬ</div>
+<nav aria-label="Основное меню" class="navigation">
+<button class="nav-item" data-page="overview" title="Обзор подключения"><span data-icon="layout"></span><span>Обзор</span><span class="active-dot"></span></button>
+<button class="nav-item" data-page="networks" title="Список Wi-Fi сетей"><span data-icon="wifi"></span><span>Сети</span><span class="nav-counter" id="sidebar-count">0</span></button>
+<button class="nav-item active" data-page="channels" title="Анализ Wi-Fi каналов"><span data-icon="chart"></span><span>Каналы</span></button>
+<button class="nav-item" data-page="signal" title="История уровня сигнала"><span data-icon="activity"></span><span>Сигнал</span></button>
+<div class="nav-separator"></div>
+<div class="nav-label nav-label-inner">ИНСТРУМЕНТЫ</div>
+<button class="nav-item" data-page="devices" title="Устройства локальной сети"><span data-icon="devices"></span><span>Устройства</span></button>
+<button class="nav-item" data-page="diagnostics" title="Диагностика соединения"><span data-icon="shield"></span><span>Диагностика</span></button>
+<button class="nav-item" data-page="speed" title="Тест скорости и пинг"><span data-icon="gauge"></span><span>Скорость</span></button>
+<button class="nav-item" data-page="settings" title="Настройки"><span data-icon="settings"></span><span>Настройки</span></button>
+</nav>
+<div class="sidebar-bottom">
+<div class="monitor-card"><div class="monitor-top"><span class="status-bubble" id="sidebar-status-dot"></span><span id="sidebar-state">Определение сети…</span></div><p id="sidebar-ssid">Подключение к адаптеру</p><div class="monitor-foot"><span data-icon="monitor"></span><span id="sidebar-platform">ПК</span></div></div>
+<div class="sidebar-disclaimer">Данные обрабатываются локально.<br/>Сервер доступен только на этом ПК.</div>
+</div>
+</aside>
+<main class="main-content" id="main-dashboard">
+<header class="topbar">
+<div class="topbar-left"><button class="icon-btn menu-btn" data-action="toggle-menu" title="Меню"><span data-icon="menu"></span></button><div class="breadcrumb">WiFi Analyzer <span>/</span> <span id="breadcrumb-current">График каналов</span></div></div>
+<div class="topbar-right"><label class="adapter-top" for="adapter-select">Wi-Fi адаптер <select aria-label="Адаптер для сканирования" class="select" id="adapter-select"><option value="">Все адаптеры (авто)</option></select></label><span class="live-label"><span class="live-dot"></span> LIVE</span><span aria-live="off" class="live-rssi" id="live-rssi">— dBm</span><span class="scan-progress" id="scan-progress">Сканирование…</span><div class="vertical-divider"></div><span class="last-scan" id="last-scan">Ожидание сканирования</span><button class="button button-secondary button-sm" data-action="scan" id="scan-now"><span data-icon="refresh"></span><span>Сканировать</span></button></div>
+</header>
+<div class="page-body">
+<div aria-label="Состояние Wi-Fi в реальном времени" class="telemetry">
+<div class="telemetry-cell"><label>СОЕДИНЕНИЕ</label><strong id="ctx-connect">Получение данных…</strong></div>
+<div class="telemetry-cell"><label>ИСТОЧНИК ДАННЫХ</label><strong id="ctx-adapter" title="Выбранный Wi-Fi-адаптер">Автоматический выбор</strong></div>
+<div class="telemetry-cell"><label>ШЛЮЗ / РОУТЕР</label><strong id="ctx-gateway">—</strong></div>
+<div class="telemetry-cell"><label>ТОЧЕК ДОСТУПА</label><strong id="ctx-networks">—</strong></div>
+</div>
+<div class="demo-banner hidden" id="demo-banner"><span data-icon="info"></span> Режим демонстрации: отображаются вымышленные сети. Реальные измерения отключены. <button data-action="demo-off">Вернуться к реальным данным</button></div>
+<div class="notice hidden" id="notice" role="alert"><span data-icon="alert"></span><span id="notice-text"></span><button class="notice-close" data-action="notice-close">×</button></div>
+<section class="view" id="view-overview">
+<div class="page-heading"><div><div class="overline">ЦЕНТР МОНИТОРИНГА</div><h1>Обзор сети<span class="heading-accent">.</span></h1><p>Состояние подключения и беспроводной среды в реальном времени.</p></div><div class="heading-right"><span class="pill pill-online"><span class="status-bubble"></span> Мониторинг активен</span></div></div>
+<div class="hero-card" id="connection-hero"><div class="hero-loading">Получение информации о подключении…</div></div>
+<div class="metric-grid" id="metrics-grid"></div>
+<div class="two-columns overview-charts">
+<div class="panel"><div class="panel-heading"><div><div class="eyebrow">РАСПРЕДЕЛЕНИЕ</div><h2>Каналы поблизости</h2></div><span class="tiny-label">Количество точек доступа</span></div><div class="mini-channel-chart" id="overview-chart"></div><div class="panel-foot"><span class="legend-color cyan"></span> Активность в диапазоне <strong id="overview-band-name">2.4 GHz</strong><button class="text-link" data-page="channels">Подробный график <span data-icon="arrow"></span></button></div></div>
+<div class="panel"><div class="panel-heading"><div><div class="eyebrow">УМНЫЙ АНАЛИЗ</div><h2>Оптимальный канал</h2></div><span class="panel-icon purple-bg" data-icon="sparkles"></span></div><div id="overview-best"></div></div>
+<div class="panel network-overview"><div class="panel-heading"><div><div class="eyebrow">ОКРУЖЕНИЕ</div><h2>Сильнейшие сети рядом</h2></div><button class="text-link" data-page="networks">Показать все <span data-icon="arrow"></span></button></div><div id="overview-networks"></div></div></div>
+
+</section>
+<section class="view" id="view-networks">
+<div class="page-heading"><div><div class="overline">РАДИОЭФИР</div><h1>Wi-Fi сети<span class="heading-accent">.</span></h1><p>Точки доступа, уровень сигнала, частоты и параметры защиты.</p></div><button class="button button-secondary" data-action="export-csv"><span data-icon="download"></span> Экспорт CSV</button></div>
+<div class="stat-strip" id="network-summary"></div>
+<div class="panel table-panel"><div class="toolbar"><div class="input-wrap search-wrap"><span data-icon="search"></span><input aria-label="Поиск по сетям" id="network-search" placeholder="Поиск по SSID или BSSID" type="search"/></div><select class="select" id="network-band"><option value="all">Все диапазоны</option><option value="2.4 GHz">2.4 GHz</option><option value="5 GHz">5 GHz</option><option value="6 GHz">6 GHz</option></select><select class="select" id="network-sort"><option value="signal">Сильный сигнал</option><option value="ssid">По имени</option><option value="channel">По каналу</option></select></div><div class="table-scroller"><table class="data-table"><thead><tr><th>СЕТЬ / BSSID</th><th>СИГНАЛ</th><th>ДИАПАЗОН</th><th>КАНАЛ</th><th>ЗАЩИТА</th><th></th></tr></thead><tbody id="network-rows"></tbody></table></div></div>
+</section>
+<section class="view active" id="view-channels">
+<div class="page-heading"><div><div class="overline">ЧАСТОТНЫЙ АНАЛИЗ</div><h1>График каналов<span class="heading-accent">.</span></h1><p>Наложение точек доступа на спектр частот — как в Android-приложении.</p></div><div class="segmented" id="channel-bands"><button class="active" data-band="2.4 GHz">2.4 ГГц</button><button data-band="5 GHz">5 ГГц</button><button data-band="6 GHz">6 ГГц</button></div></div>
+<div class="panel wide-chart-panel"><div class="panel-heading"><div><div class="eyebrow">СПЕКТР · LIVE</div><h2>График Wi-Fi каналов</h2></div><div class="chart-heading-right"><span class="chart-count" id="chart-count">0 сетей</span><span class="chart-note"><span class="legend-color cyan"></span> RSSI · dBm</span></div></div><div aria-label="Диаграмма распределения точек доступа" class="channel-svg-wrap" id="channel-chart"></div><div class="chart-legend" id="channel-legend"></div><p class="chart-caption">Каждая кривая — отдельная точка доступа. Чем выше кривая и больше пересечений, тем выше уровень помех. На Windows значения dBm оцениваются по процентам сигнала.</p></div>
+<div class="two-columns channel-bottom"><div class="panel"><div class="panel-heading"><div><div class="eyebrow">РЕКОМЕНДАЦИИ</div><h2>Лучшие каналы</h2></div><span class="panel-icon green-bg" data-icon="check"></span></div><div id="channel-best"></div><p class="small-muted">Оценка ориентировочная: учитываются соседние сети и уровень их сигнала. Не учитываются все источники радиопомех.</p></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow">СТАТИСТИКА</div><h2>Загруженность каналов</h2></div></div><div id="channel-density"></div></div></div>
+</section>
+<section class="view" id="view-signal">
+<div class="page-heading"><div><div class="overline">ВРЕМЕННОЙ ГРАФИК</div><h1>История сигнала<span class="heading-accent">.</span></h1><p>История RSSI всех обнаруженных сетей; подключённая сеть обновляется чаще.</p></div><div class="heading-right"><button class="button button-secondary" data-action="clear-history"><span data-icon="trash"></span> Очистить историю</button></div></div>
+<div class="panel"><div class="toolbar signal-toolbar"><div class="field-stack"><label for="signal-ap">ТОЧКА ДОСТУПА</label><select class="select select-wide" id="signal-ap"><option value="">Сначала выполните сканирование</option></select></div><div class="tracking-indicator"><span class="live-dot"></span> Сбор данных при обновлении</div></div><div class="signal-stat-row" id="signal-metrics"></div><div class="signal-svg-wrap" id="signal-chart"></div><div class="chart-legend signal-legend" id="signal-legend"></div><div class="panel-foot"><span>Время измерений (локальное)</span><span>Последние 120 отсчётов</span></div></div>
+<div class="panel"><div class="panel-heading"><div><h2>Последние измерения</h2></div><button class="text-link" data-action="export-signal"><span data-icon="download"></span> CSV</button></div><div class="signal-log" id="signal-log"></div></div>
+</section>
+<section class="view" id="view-devices">
+<div class="page-heading"><div><div class="overline">ЛОКАЛЬНАЯ СЕТЬ</div><h1>Кто подключён<span class="heading-accent">.</span></h1><p>Устройства из ARP-таблицы и активный поиск в вашей подсети.</p></div><button class="button button-primary" data-action="devices-scan" id="devices-scan"><span data-icon="search"></span> Найти устройства</button></div>
+<div class="stat-strip" id="device-summary"></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow">УСТРОЙСТВА</div><h2>Обнаруженные хосты</h2></div><button class="text-link" data-action="devices-refresh"><span data-icon="refresh"></span> Обновить ARP</button></div><div id="devices-list"></div></div>
+<div class="information-card"><span data-icon="info"></span><p>Поиск выполняется только по локальной IPv4-подсети /24. Некоторые устройства скрывают ответ на ping, поэтому список может быть неполным. Это не список клиентов из панели администратора роутера.</p></div>
+</section>
+<section class="view" id="view-diagnostics">
+<div class="page-heading">
+<div><div class="overline">ПРОВЕРКА СОЕДИНЕНИЯ</div><h1>Диагностика<span class="heading-accent">.</span></h1><p>Проверка IPv4, шлюза, DNS, TCP-подключения и HTTPS.</p></div>
+<button class="button button-primary" data-action="diagnose" id="diagnose-btn"><span data-icon="play"></span> Запустить проверку</button>
+</div>
+<div class="two-columns diagnostics-layout">
+<div class="panel">
+<div class="panel-heading"><div><div class="eyebrow">РЕЗУЛЬТАТЫ</div><h2>Проверки подключения</h2></div><div class="small-muted" id="diag-status">Не запускалось</div></div>
+<div class="diagnostics-list" id="diagnostics-list"><div class="empty-content"><span data-icon="shield"></span><h3>Проверка ещё не запускалась</h3><p>Нажмите «Запустить проверку», чтобы получить реальные результаты.</p></div></div>
+</div>
+<div class="panel">
+<div class="panel-heading"><div><div class="eyebrow">ИНФОРМАЦИЯ</div><h2>Сетевые параметры</h2></div></div>
+<div id="diagnostics-info"></div>
+<div class="divider-soft"></div>
+<h3 class="small-section-title">Панель управления роутером</h3>
+<div id="router-access"></div>
+</div>
+</div>
+</section>
+<section class="view" data-speed-active="internet" id="view-speed">
+<div class="page-heading"><div><div class="overline">ИЗМЕРЕНИЕ СОЕДИНЕНИЯ</div><h1>Тест скорости<span class="heading-accent">.</span></h1><p>Официальный тест 2ip.io и отдельная задержка до локального маршрутизатора.</p></div><a class="button button-secondary" href="https://2ip.io/ru/speed/" rel="noopener noreferrer" target="_blank"><span data-icon="external"></span> Открыть на 2ip.io</a></div>
+<div aria-label="Разделы проверки соединения" class="speed-mobile-tabs" role="group"><button aria-controls="speed-2ip-widget" aria-pressed="true" class="active" data-speed-tab="internet" type="button">Интернет · 2ip.io</button><button aria-controls="speed-router-details" aria-pressed="false" data-speed-tab="router" type="button">Роутер · пинг</button></div><div class="speed-new-layout">
+<div class="panel speed-2ip-panel">
+<div class="panel-heading"><div><div class="eyebrow">ИНТЕРНЕТ</div><h2>2ip.io · Тест скорости</h2></div><button aria-pressed="true" class="widget-theme-toggle" data-action="widget-theme" id="widget-theme-toggle" title="Визуальная адаптация стороннего виджета" type="button"><span data-icon="settings"></span><span id="widget-theme-label">Тёмный вид</span></button></div>
+<div class="speed-2ip-frame"><iframe allow="fullscreen" id="speed-2ip-widget" loading="lazy" referrerpolicy="no-referrer" src="https://2ip.io/ru/speed-widget/" title="Официальный тест скорости 2ip.io"></iframe></div>
+<p class="small-muted">Тест выполняет 2ip.io. Тёмный вид — только визуальный фильтр: оформление стороннего сайта напрямую изменить нельзя. Результаты остаются внутри виджета.</p>
+</div>
+<div class="panel speed-router-panel">
+<div class="panel-heading"><div><div class="eyebrow">ЛОКАЛЬНАЯ СЕТЬ</div><h2>Пинг до роутера</h2></div><button class="button button-secondary button-sm" data-action="ping-router" id="router-ping-button"><span data-icon="refresh"></span> Проверить</button></div>
+<div class="router-latency"><strong id="router-ping-value">—</strong><span>мс · ICMP</span></div>
+<div class="router-ping-state" id="router-ping-state">Ожидание измерения</div>
+<div class="divider-soft"></div>
+<div id="speed-router-details"></div>
+<p class="small-muted ping-tip">Пинг выполняется с ПК до IPv4-шлюза выбранного адаптера; блокировка ICMP не означает сбой сети.</p>
+</div>
+</div>
+</section>
+<section class="view" id="view-settings">
+<div class="page-heading">
+<div><div class="overline">ПЕРСОНАЛИЗАЦИЯ</div><h1>Настройки<span class="heading-accent">.</span></h1><p>Интервал мониторинга, отображение сетей и локальные псевдонимы.</p></div>
+<button class="button button-primary" data-action="save-settings"><span data-icon="check"></span> Сохранить</button>
+</div>
+<div class="settings-grid">
+<div class="panel">
+<div class="panel-heading"><div><div class="eyebrow">СКАНИРОВАНИЕ</div><h2>Мониторинг</h2></div></div>
+<div class="setting-row"><div><h3>Wi-Fi-адаптер</h3><p>Источник сканирования и маршрута к роутеру. Можно выбрать конкретное устройство.</p></div><select class="select" id="setting-adapter"><option value="">Все адаптеры (авто)</option></select></div>
+<div class="setting-row"><div><h3>Интервал обновления</h3><p>Период полного сканирования. Показания подключённой сети проверяются каждую секунду.</p></div><select class="select" id="setting-interval"><option value="2">2 сек.</option><option value="4">4 сек.</option><option value="5">5 сек.</option><option value="10">10 сек.</option><option value="15">15 сек.</option><option value="30">30 сек.</option><option value="60">60 сек.</option></select></div>
+<div class="setting-row"><div><h3>Минимальный уровень сигнала</h3><p>Слабые точки доступа будут скрыты из таблиц.</p></div><select class="select" id="setting-signal"><option value="-100">Все сети</option><option value="-90">−90 dBm</option><option value="-80">−80 dBm</option><option value="-70">−70 dBm</option><option value="-60">−60 dBm</option></select></div>
+<div class="setting-row"><div><h3>Показывать скрытые SSID</h3><p>Точки доступа без опубликованного имени.</p></div><label class="switch"><input checked="" id="setting-hidden" type="checkbox"/><span></span></label></div>
+</div>
+<div class="panel">
+<div class="panel-heading"><div><div class="eyebrow">ИМЕНА СЕТЕЙ</div><h2>Псевдонимы SSID</h2></div><button class="text-link" data-action="alias-add">Добавить <span data-icon="plus"></span></button></div>
+<p class="small-muted">Переименуйте сети для удобства. Настоящее имя SSID не изменится.</p>
+<div class="alias-list" id="alias-list"></div>
+</div>
+<div class="panel">
+<div class="panel-heading"><div><div class="eyebrow">РЕЖИМ РАБОТЫ</div><h2>Источник данных</h2></div></div>
+<div class="setting-row"><div><h3>Демонстрационные данные</h3><p>Пример интерфейса без доступа к Wi-Fi. Все показатели помечены как тестовые.</p></div><button class="button button-secondary" data-action="demo-toggle" id="demo-button">Включить демо</button></div>
+<div class="divider-soft"></div>
+<div class="privacy-caption"><span data-icon="lock"></span> Результаты сканирования не отправляются разработчику. Веб-сервер доступен только по адресу 127.0.0.1. Тест скорости обращается к внешнему серверу по запросу пользователя.</div>
+</div>
+</div>
+</section>
+<footer class="app-footer"><span>WiFi Analyzer PC · Локальное приложение</span><span id="footer-info">Python + Browser · 127.0.0.1</span></footer>
+</div>
+</main>
+</div>
+<div aria-hidden="true" class="nav-scrim" data-action="toggle-menu" id="nav-scrim"></div>
+<nav aria-label="Быстрый доступ" class="mobile-bottom-nav">
+<button class="mobile-nav-item" data-page="overview"><span data-icon="layout"></span><span>Обзор</span></button>
+<button class="mobile-nav-item" data-page="networks"><span data-icon="wifi"></span><span>Сети</span></button>
+<button class="mobile-nav-item" data-page="channels"><span data-icon="chart"></span><span>Каналы</span></button>
+<button class="mobile-nav-item" data-page="speed"><span data-icon="gauge"></span><span>Скорость</span></button>
+<button aria-label="Все разделы" class="mobile-nav-item" data-action="toggle-menu"><span data-icon="menu"></span><span>Ещё</span></button>
+</nav>
+<div aria-labelledby="alias-modal-title" aria-modal="true" class="modal-backdrop hidden" id="alias-modal" role="dialog"><div class="modal"><div class="modal-head"><h2 id="alias-modal-title">Псевдоним сети</h2><button aria-label="Закрыть" class="icon-btn" data-action="alias-close">×</button></div><label for="alias-ssid">SSID (точное имя сети)</label><input class="modal-input" id="alias-ssid" placeholder="Имя сети"/><label for="alias-name">Ваш псевдоним</label><input class="modal-input" id="alias-name" placeholder="Например: Домашний роутер"/><div class="modal-footer"><button class="button button-secondary" data-action="alias-close">Отмена</button><button class="button button-primary" data-action="alias-save">Сохранить</button></div></div></div>
+<div aria-live="polite" class="toast hidden" id="toast" role="status"></div>
 </body>
 </html>

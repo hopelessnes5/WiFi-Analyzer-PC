@@ -140,7 +140,7 @@ function renderOverviewBest(){
 }
 function renderOverview(){
   renderHero();renderMetrics();renderOverviewChart();renderOverviewBest();
-  const ns=networks().slice(0,5);
+  const ns=networks().slice(0,3);
   $('overview-networks').innerHTML=ns.length?ns.map(n=>netLine(n)).join(''):empty('Сети не обнаружены','Нажмите «Сканировать» или проверьте доступ к адаптеру.');
 }
 function renderNetworkSummary(){
@@ -385,8 +385,8 @@ function renderAll(){
 function changePage(page){
   if(!PAGES[page])return;
   state.page=page;document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id==='view-'+page));
-  document.querySelectorAll('.nav-item').forEach(el=>{const selected=el.dataset.page===page;el.classList.toggle('active',selected);el.setAttribute('aria-current',selected?'page':'false');});
-  $('breadcrumb-current').textContent=PAGES[page];$('sidebar').classList.remove('open');
+  document.querySelectorAll('.nav-item,.mobile-nav-item[data-page]').forEach(el=>{const selected=el.dataset.page===page;el.classList.toggle('active',selected);el.setAttribute('aria-current',selected?'page':'false');});
+  $('breadcrumb-current').textContent=PAGES[page];$('sidebar').classList.remove('open');document.body.classList.remove('drawer-open');
   document.title=`${PAGES[page]} — WiFi Analyzer PC`;
   $('view-'+page)?.setAttribute('data-active','1');
   if(page==='signal') renderSignalSelect();
@@ -559,16 +559,36 @@ async function demoToggle(on){
   if(!on){await loadSettings();await loadAdapters();}else{await loadAdapters();}
   fillSettingsForm();startTimer();await scan();toast(on?'Демонстрационный режим включён':'Реальное сканирование включено');
 }
+function switchSpeedTab(tab){
+  if(!['internet','router'].includes(tab))return;
+  const view=$('view-speed');if(!view)return;
+  view.dataset.speedActive=tab;
+  document.querySelectorAll('[data-speed-tab]').forEach(btn=>{
+    const selected=btn.dataset.speedTab===tab;
+    btn.classList.toggle('active',selected);
+    btn.setAttribute('aria-pressed',String(selected));
+  });
+}
+function setWidgetTheme(useDark){
+  document.body.classList.toggle('widget-native',!useDark);
+  const btn=$('widget-theme-toggle');
+  if(btn)btn.setAttribute('aria-pressed',String(useDark));
+  const label=$('widget-theme-label');
+  if(label)label.textContent=useDark?'Тёмный вид':'Оригинал';
+  storageSet('localStorage','wifi-widget-dark',useDark?'1':'0');
+}
 function bindEvents(){
   document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
   document.addEventListener('click',async ev=>{
+    const speedTab=ev.target.closest('[data-speed-tab]');if(speedTab){switchSpeedTab(speedTab.dataset.speedTab);return;}
     const nav=ev.target.closest('[data-page]');if(nav){changePage(nav.dataset.page);return;}
     const selectAP=ev.target.closest('[data-select-ap]');if(selectAP){state.selectedAP=selectAP.dataset.selectAp;renderSignal();return;}
     const band=ev.target.closest('[data-band]');if(band){state.band=band.dataset.band;renderChannels();return;}
     const el=ev.target.closest('[data-action]');if(!el)return;
     const action=el.dataset.action;
+    if(action==='widget-theme')return setWidgetTheme(document.body.classList.contains('widget-native'));
     if(action==='scan')return forceScan();
-    if(action==='toggle-menu')return $('sidebar').classList.toggle('open');
+    if(action==='toggle-menu'){const on=$('sidebar').classList.toggle('open');document.body.classList.toggle('drawer-open',on);return;}
     if(action==='notice-close')return notice('');
     if(action==='export-csv')return exportNetworks();
     if(action==='export-signal')return exportSignal();
@@ -598,10 +618,12 @@ function bindEvents(){
   $('signal-ap').addEventListener('change',e=>{state.selectedAP=e.target.value;renderSignal();});
   $('adapter-select').addEventListener('change',e=>setAdapter(e.target.value));
   $('alias-modal').addEventListener('click',e=>{if(e.target.id==='alias-modal')$('alias-modal').classList.add('hidden');});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('alias-modal').classList.add('hidden');$('sidebar').classList.remove('open');}});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('alias-modal').classList.add('hidden');$('sidebar').classList.remove('open');document.body.classList.remove('drawer-open');}});
 }
 async function main(){
   bindEvents();
+  setWidgetTheme(storageGet('localStorage','wifi-widget-dark')!=='0');
+  switchSpeedTab('internet');
   const requested=decodeURIComponent(location.hash.replace(/^#/,''));
   if(PAGES[requested])changePage(requested);
 
