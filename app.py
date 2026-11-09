@@ -819,6 +819,8 @@ def router_scan_wifi():
             'note': 'Результат API роутера, не ПК. Полнота списка зависит от прошивки.'}
 
 class Handler(BaseHTTPRequestHandler):
+    GITHUB_PAGES_ORIGIN = 'https://hopelessnes5.github.io'
+
     def trusted_request(self):
         host = self.headers.get('Host', '')
         permitted_hosts = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
@@ -826,7 +828,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send(403, {'error': 'Доступ разрешён только через локальный адрес 127.0.0.1.'})
             return False
         origin = self.headers.get('Origin')
-        if origin and origin not in {f'http://{h}' for h in permitted_hosts}:
+        local_origins = {f'http://{h}' for h in permitted_hosts}
+        pages_allowed = bool(getattr(self.server, 'allow_github_pages', False))
+        if origin and origin not in local_origins and not (pages_allowed and origin == self.GITHUB_PAGES_ORIGIN):
             self.send(403, {'error': 'Внешние сайты не могут вызывать локальный API.'})
             return False
         return True
@@ -844,8 +848,33 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self'; connect-src 'self' https: wss://*.2ipcore.com:* wss://speedtest-2ip.kovrov.net:8001 wss://2ip.nadym.tv:8001; base-uri 'none'; form-action 'none'")
+        if (getattr(self.server, 'allow_github_pages', False)
+                and self.headers.get('Origin') == self.GITHUB_PAGES_ORIGIN):
+            self.send_header('Access-Control-Allow-Origin', self.GITHUB_PAGES_ORIGIN)
+            self.send_header('Vary', 'Origin')
+            self.send_header('Access-Control-Allow-Private-Network', 'true')
         self.end_headers()
         self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        if not self.trusted_request(): return
+        origin = self.headers.get('Origin')
+        requested_method = self.headers.get('Access-Control-Request-Method', '')
+        requested_headers = {h.strip().lower() for h in self.headers.get('Access-Control-Request-Headers', '').split(',') if h.strip()}
+        if (not getattr(self.server, 'allow_github_pages', False)
+                or origin != self.GITHUB_PAGES_ORIGIN
+                or requested_method not in {'GET', 'POST'}
+                or not requested_headers.issubset({'content-type'})):
+            return self.send(403, {'error': 'Недопустимый CORS preflight.'})
+        self.send_response(204)
+        self.send_header('Access-Control-Allow-Origin', self.GITHUB_PAGES_ORIGIN)
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        if requested_headers:
+            self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+        self.send_header('Access-Control-Allow-Private-Network', 'true')
+        self.send_header('Vary', 'Origin')
+        self.send_header('Content-Length', '0')
+        self.end_headers()
 
     def do_GET(self):
         if not self.trusted_request(): return
@@ -988,12 +1017,14 @@ def main():
     parser = argparse.ArgumentParser(description='WiFi Analyzer PC — локальная веб-версия анализатора Wi-Fi')
     parser.add_argument('--port', type=int, default=8765, help='Локальный порт, по умолчанию 8765')
     parser.add_argument('--no-browser', action='store_true', help='Не открывать браузер автоматически')
+    parser.add_argument('--allow-github-pages', action='store_true', help='Разрешить доступ сайту https://hopelessnes5.github.io')
     args = parser.parse_args()
     try:
         server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
     except OSError as exc:
         print(f'Не удалось запустить сервер: {exc}', file=sys.stderr)
         raise SystemExit(1)
+    server.allow_github_pages = args.allow_github_pages
     saved = read_json(DATA / 'settings.json', {})
     SCAN_CACHE.configure(saved.get('refresh_seconds', 4))
     chosen = saved.get('adapter_id')
