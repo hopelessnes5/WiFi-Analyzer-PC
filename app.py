@@ -32,7 +32,7 @@ WEB = ROOT / 'web'
 DATA = ROOT / 'data'
 DATA.mkdir(exist_ok=True)
 LOCK = threading.Lock()
-APP_VERSION = '1.7.0'
+APP_VERSION = '1.7.1'
 PLATFORM = 'windows' if sys.platform.startswith('win') else 'macos' if sys.platform == 'darwin' else 'linux'
 MAC_RE = re.compile(r'(?i)\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b')
 IP_RE = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b')
@@ -695,7 +695,7 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
-    server_version = 'WiFiAnalyzerPC/1.7'
+    server_version = 'WiFiAnalyzerPC/1.7.1'
     def log_message(self, fmt, *args):
         if not (self.path.startswith('/api/snapshot') or self.path.startswith('/api/live')):
             print('[HTTP]', fmt % args)

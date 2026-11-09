@@ -86,21 +86,23 @@ class RouterSession:
             self.ip = self.token = self.connected_at = None
         return self.status()
 
-    def _http(self, ip, path, data=None, expected='json'):
+    def _http(self, ip, path, data=None, expected='json', timeout=6):
         url = 'http://' + ip + path
-        headers = {'User-Agent': 'WiFiAnalyzerPC/1.7', 'Accept': 'application/json, text/html'}
+        headers = {'User-Agent': 'WiFiAnalyzerPC/1.7.1', 'Accept': 'application/json, text/html'}
         if data is not None:
             data = urllib.parse.urlencode(data).encode('utf-8')
             headers['Content-Type'] = 'application/x-www-form-urlencoded'
         req = urllib.request.Request(url, data=data, headers=headers)
         try:
-            with self.transport.open(req, timeout=6) as resp:
+            with self.transport.open(req, timeout=timeout) as resp:
                 body = resp.read(2 * 1024 * 1024 + 1)
                 if len(body) > 2 * 1024 * 1024: raise RouterError('Ответ роутера слишком большой.')
                 content = body.decode('utf-8', 'replace')
         except urllib.error.HTTPError as exc:
             raise RouterError('Роутер вернул HTTP ' + str(exc.code) + ' (маршрут может отсутствовать в этой прошивке)') from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            if isinstance(exc, TimeoutError) or 'timed out' in str(exc).lower():
+                raise RouterError('Время ожидания ответа роутера истекло (' + str(timeout) + ' с на операцию). Во время сканирования Wi-Fi радиомодуль может быть занят Mesh или обслуживанием клиентов.') from exc
             raise RouterError('Роутер не ответил: ' + type(exc).__name__) from exc
         if expected == 'html': return content
         try: obj = json.loads(content)
@@ -132,7 +134,10 @@ class RouterSession:
         if route not in allowed: raise RouterError('Маршрут запрещён (только чтение).')
         with self.lock:
             if not self.ip or not self.token: raise RouterError('Сначала авторизуйтесь на роутере.')
-            data = self._http(self.ip, '/cgi-bin/luci/;stok=' + self.token + '/api/' + route)
+            # RA67 wifi_list scans APCLI interfaces and sleeps between band scans.
+            # Do not apply the generic six-second timeout to an active radio scan.
+            timeout = 30 if route == 'xqnetwork/wifi_list' else 6
+            data = self._http(self.ip, '/cgi-bin/luci/;stok=' + self.token + '/api/' + route, timeout=timeout)
         if data.get('code') not in (None, 0, '0'):
             code = data.get('code')
             if code in (401, 403, '401', '403'):

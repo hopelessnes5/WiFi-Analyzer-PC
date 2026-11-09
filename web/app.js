@@ -844,10 +844,10 @@ async function routerLoad(mode){
   if(state.routerBusy[action])return;
   state.routerBusy[action]=true;renderRouter();
   const status=$(mode==='wifi'?'miwifi-wifi-status':mode==='devices'?'miwifi-devices-status':mode==='mesh'?'miwifi-mesh':'miwifi-radios');
-  if(status)status.textContent='Запрос к роутеру…';
+  if(status)status.textContent=mode==='wifi'?'Сканирование радиомодулем роутера… (может занять до 30 секунд)':'Запрос к роутеру…';
   try{
     const url=mode==='wifi'?'/api/router/wifi/scan':mode==='devices'?'/api/router/devices':mode==='mesh'?'/api/router/mesh':'/api/router/radios';
-    const result=await api(url,{method:mode==='wifi'?'POST':'GET',timeout:20000});
+    const result=await api(url,{method:mode==='wifi'?'POST':'GET',timeout:mode==='wifi'?45000:20000});
     if(mode==='wifi')state.routerWifi=result.networks||[];
     if(mode==='devices')state.routerDevices=result.devices||[];
     if(mode==='radios')state.routerRadios=result.radios||[];
