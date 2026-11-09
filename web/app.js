@@ -1,5 +1,5 @@
 'use strict';
-/* WiFi Analyzer PC — zero-dependency frontend; all Wi-Fi values come from /api/snapshot. */
+/* WiFi Analyzer PC — data sources: Native Wi-Fi on PC and remote MiWiFi RF scan. */
 const ICONS = {
   wifi:'<path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5 12a10 10 0 0 1 14 0"/><path d="M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/>',
   layout:'<rect x="3" y="3" width="7" height="7" rx="1.3"/><rect x="14" y="3" width="7" height="7" rx="1.3"/><rect x="3" y="14" width="7" height="7" rx="1.3"/><rect x="14" y="14" width="7" height="7" rx="1.3"/>',
@@ -39,13 +39,15 @@ const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&a
 const fmt = (v, suffix='') => v == null || !Number.isFinite(+v) ? '—' : `${Number(v).toLocaleString('ru-RU', {maximumFractionDigits: 1})}${suffix}`;
 const dt = (v) => { try{return new Date(v).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});}catch{return '—';} };
 const timeOnly = (v) => {try{return new Date(v).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}catch{return '—';}};
+const ROUTER_ADAPTER='router:miwifi';
+const isRouterSource=()=>state.settings.adapter_id===ROUTER_ADAPTER;
 const PAGES = {overview:'Обзор',networks:'Wi-Fi сети',channels:'Анализ каналов',signal:'История сигнала',devices:'Устройства в сети',diagnostics:'Диагностика',speed:'Тест скорости',router:'Роутер MiWiFi',settings:'Настройки'};
 const state = {
   page: 'channels', band: '2.4 GHz', channelRange:'near', snapshot: null, deviceData: null, diagnostics: null,
   adapters: [], routerPing: null, pingBusy:false, demo: storageGet('sessionStorage','wifi-demo') === '1' || new URLSearchParams(location.search).has('demo'),
   settings: {aliases:{}, refresh_seconds:4, min_signal:-100, hidden:true, adapter_id:null},
   history: {}, selectedAP: '', scanBusy:false, liveBusy:false, lastScanStamp:null, busy:{}, intervalId:null, liveTimer:null, toastId:null,
-  search:'', networkBand:'all', networkSort:'signal', speedServers:[], wsChecking:false,
+  search:'', networkBand:'all', networkSort:'signal', speedServers:[], speedServersMeta:null, speedServersLoading:false, speedServersLastCheck:0, wsChecking:false,
   routerSession:{connected:false},routerWifi:null,routerDevices:null,routerRadios:null,routerMesh:null,routerBusy:{}
 };
 
@@ -103,6 +105,10 @@ function netLine(n,withAction=false) {
 }
 function renderHero(){
   const n=connected(), info=state.snapshot?.info||{};
+  if(!n && isRouterSource()) {
+    $('connection-hero').innerHTML=`<div class="hero-content"><div class="hero-label">${icon('router')} ИСТОЧНИК · MIWIFI</div><h2>Сканирование роутером</h2><div class="hero-description"><span>${esc(info.gateway||'Xiaomi / Redmi')}</span><i></i><span>Найдено ${networks().length} точек доступа</span><i></i><span>Сигнал ПК не измеряется</span></div></div><div class="hero-actions"><div class="hero-signal"><strong>${networks().length}</strong><span>сетей</span></div></div>`;
+    return;
+  }
   if(!n) {
     $('connection-hero').innerHTML=`<div class="hero-content"><div class="hero-label">${icon('wifi')} СОСТОЯНИЕ WI-FI</div><h2>Нет активного подключения</h2><div class="hero-description"><span>Проверьте Wi-Fi-адаптер и подключение к сети</span></div></div><div class="hero-signal"><strong>—</strong><span>dBm</span></div>`;
     return;
@@ -185,7 +191,8 @@ function renderChannelSvg(){
   const grid=levels.map(v=>`<line x1="${left}" y1="${yf(v)}" x2="${w-right}" y2="${yf(v)}" stroke="#314252" stroke-opacity=".7"/><text x="${left-9}" y="${yf(v)+4}" fill="#b6c3d5" font-size="11" text-anchor="end">${v}</text>`).join('');
   const tickstep= Math.max(1,Math.ceil(axis.ticks.length/(ww/43)));
   const ticks=axis.ticks.filter((_,i)=>i%tickstep===0).map(ch=>{const x=xf(channelFrequency(state.band,ch));return `<line x1="${x}" y1="${top}" x2="${x}" y2="${h-bottom}" stroke="#2f3e50"/><text x="${x}" y="${h-9}" fill="#b6c3d5" font-size="11" text-anchor="middle">${ch}</text>`;}).join('');
-  const shapes=ns.slice().sort((a,b)=>(a.dbm??-110)-(b.dbm??-110)).map((n,i)=>{
+  const measured=ns.filter(n=>Number.isFinite(n.dbm));
+  const shapes=measured.slice().sort((a,b)=>a.dbm-b.dbm).map((n,i)=>{
     const freq=Number(n.frequency)||channelFrequency(state.band,Number(n.channel));
     const center=xf(freq),half=Math.max(6, ((Number(n.width)||20)/2)/(axis.max-axis.min)*ww);
     const val=yf(n.dbm??-95),c=colorFor(n.bssid||n.ssid),opacity=n.connected?.35:.22;
@@ -194,7 +201,7 @@ function renderChannelSvg(){
     const label=(i%3)*12;
     return `<g data-bssid="${esc(n.bssid)}"><path d="${path}" stroke="${c}" stroke-width="${n.connected?2.5:1.8}" fill="${c}" fill-opacity="${opacity}"/><text x="${center.toFixed(1)}" y="${Math.max(14,val-7-label).toFixed(1)}" fill="${c}" font-size="11" text-anchor="middle" font-weight="650">${esc(alias(n.ssid).slice(0,17))}</text><title>${esc(alias(n.ssid))} | ${fmt(n.dbm)} dBm | канал ${n.channel}</title></g>`;
   }).join('');
-  const emptyText=ns.length?'':`<g class="chart-empty-note"><rect x="${w/2-148}" y="${h/2-27}" rx="14" width="296" height="58" fill="#202a35" stroke="#475668"/><text x="${w/2}" y="${h/2-3}" text-anchor="middle" fill="#e3e9f1" font-size="14" font-weight="600">Нет сетей в диапазоне ${esc(state.band)}</text><text x="${w/2}" y="${h/2+16}" text-anchor="middle" fill="#aebcce" font-size="11">Сканируйте снова или переключите диапазон</text></g>`;
+  const emptyText=measured.length?'':`<g class="chart-empty-note"><rect x="${w/2-148}" y="${h/2-27}" rx="14" width="296" height="58" fill="#202a35" stroke="#475668"/><text x="${w/2}" y="${h/2-3}" text-anchor="middle" fill="#e3e9f1" font-size="14" font-weight="600">${ns.length?ns.length+' сетей без RSSI':'Нет сетей в диапазоне '+esc(state.band)}</text><text x="${w/2}" y="${h/2+16}" text-anchor="middle" fill="#aebcce" font-size="11">${ns.length?'Роутер не передал уровень сигнала':'Сканируйте снова или переключите диапазон'}</text></g>`;
   host.innerHTML=`<svg class="chart-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="График каналов ${esc(state.band)}: ${ns.length} сетей">${grid}${ticks}${shapes}${emptyText}<text x="${w-right}" y="${h-9}" fill="#aebcce" text-anchor="end" font-size="10">канал</text></svg>`;
   $('channel-legend').innerHTML=ns.slice(0,18).map(n=>`<span class="network-legend-item" title="${esc(n.bssid)}"><i style="background:${colorFor(n.bssid||n.ssid)}"></i>${esc(alias(n.ssid))}<small>${fmt(n.dbm)} dBm</small></span>`).join('');
   $('channel-legend').hidden=!ns.length;
@@ -219,6 +226,8 @@ function renderChannels(){
   $('chart-count').textContent=networks().filter(n=>n.band===state.band).length+' сетей';
   document.querySelectorAll('[data-channel-range]').forEach(el=>{const on=el.dataset.channelRange===state.channelRange;el.classList.toggle('active',on);el.setAttribute('aria-pressed',String(on));});
   renderChannelSvg();renderChannelBest();
+  const caption=document.querySelector('#view-channels .chart-caption');
+  if(caption)caption.textContent=isRouterSource()?'Источник: радиомодуль MiWiFi. Непредоставленные роутером значения RSSI не подменяются оценкой. Частота сканирования ограничена возможностями прошивки.':'Каждая кривая соответствует BSSID. RSSI Windows берётся из Native Wi-Fi API; свежесть результатов определяется драйвером.';
 }
 function addHistory(snap){
   const t=snap.timestamp || new Date().toISOString();
@@ -278,9 +287,9 @@ function renderSignal(){
 
 function renderDevices(){
   const data=state.deviceData;
-  if(!data){$('devices-list').innerHTML=empty('Список устройств ещё не загружен','Нажмите «Обновить ARP» или выполните поиск в подсети.','devices');$('device-summary').innerHTML='';return;}
+  if(!data){$('devices-list').innerHTML=empty('Список устройств ещё не загружен',isRouterSource()?'Получите клиентов из панели роутера MiWiFi.':'Нажмите «Обновить ARP» или выполните поиск в подсети.','devices');$('device-summary').innerHTML='';return;}
   const ds=data.devices||[];
-  $('device-summary').innerHTML=[['Устройств в таблице',ds.length],['Роутер',data.gateway||'—'],['Этот компьютер',data.local_ip||'—'],['Тип поиска',data.scanned?'Активный':'ARP']].map(([l,v])=>`<div class="stat-cell"><small>${esc(l)}</small><strong style="font-size:${String(v).length>12?'15':'20'}px">${esc(v)}</strong></div>`).join('');
+  $('device-summary').innerHTML=[['Устройств в таблице',ds.length],['Роутер',data.gateway||'—'],['Этот компьютер',data.local_ip||'—'],['Источник',data.source==='router'?'MiWiFi':data.scanned?'Активный':'ARP']].map(([l,v])=>`<div class="stat-cell"><small>${esc(l)}</small><strong style="font-size:${String(v).length>12?'15':'20'}px">${esc(v)}</strong></div>`).join('');
   $('devices-list').innerHTML=ds.length?ds.map(d=>`<div class="device-row"><div class="device-icon">${icon(d.type==='Роутер'||d.type==='Mesh-узел'?'router':d.type==='Этот компьютер'?'monitor':'devices')}</div><div><strong>${esc(d.name||d.hostname||d.ip)}</strong><small>${esc(d.ip)}${d.vendor?' · '+esc(d.vendor):''}</small></div><span class="device-mac">${esc(d.mac||'MAC неизвестен')}</span><span class="device-tag">${esc(d.type)}</span></div>`).join(''):empty('Устройства не найдены','ARP-таблица пуста. Выполните активное сканирование.');
 }
 function renderDiagnostics(){
@@ -303,18 +312,23 @@ function renderSpeed(){
   $('speed-router-details').innerHTML=rows.map(([a,b])=>`<div class="detail-pair"><span>${esc(a)}</span><strong>${esc(b)}</strong></div>`).join('');
 }
 function renderAdapterOptions(){
-  const values=[{id:'',name:'Все адаптеры (авто)',state:''},...state.adapters];
-  const markup=values.map(a=>{
+  const local=state.adapters.filter(a=>a.kind!=='router');
+  const remote=state.adapters.filter(a=>a.kind==='router');
+  const opt=a=>{
     const hardware=a.name||a.description||a.id;
     const aliasName=a.interface_name&&a.interface_name!==hardware?` (${a.interface_name})`:'';
-    return `<option value="${esc(a.id)}">${esc(hardware+aliasName)}${a.state==='connected'?' · подключён':''}</option>`;
-  }).join('');
+    const offline=a.kind==='router'&&a.state!=='connected';
+    return `<option value="${esc(a.id)}" ${offline?'disabled':''}>${esc(hardware+aliasName)}${a.state==='connected'?' · доступен':''}${offline?' · войдите в разделе «Роутер»':''}</option>`;
+  };
+  const markup=`<option value="">Wi-Fi компьютера (авто)</option>`+
+    `<optgroup label="Адаптеры компьютера">${local.map(opt).join('')}</optgroup>`+
+    `<optgroup label="Сканирование через сеть">${remote.map(opt).join('')}</optgroup>`;
   for(const key of ['adapter-select','setting-adapter']){
     const el=$(key);if(!el)continue;
-    const signature=values.map(a=>a.id+':'+a.name+':'+a.interface_name+':'+a.state).join('|');
+    const signature=JSON.stringify(state.adapters.map(a=>[a.id,a.name,a.interface_name,a.state,a.kind]));
     if(el.dataset.signature!==signature){el.innerHTML=markup;el.dataset.signature=signature;}
     el.value=state.settings.adapter_id||'';
-    if(el.selectedIndex < 0)el.value='';
+    if(el.selectedIndex<0)el.value='';
   }
 }
 async function loadAdapters(){
@@ -322,7 +336,7 @@ async function loadAdapters(){
   try{
     const data=await api('/api/adapters',{timeout:18000});
     state.adapters=data.adapters||[];
-    if(state.settings.adapter_id && !state.adapters.some(a=>a.id===state.settings.adapter_id)){
+    if(state.settings.adapter_id && !state.adapters.some(a=>a.id===state.settings.adapter_id && (a.kind!=='router'||a.state==='connected'))){
       state.settings.adapter_id=null;
     }
     renderAdapterOptions();
@@ -331,7 +345,10 @@ async function loadAdapters(){
 async function setAdapter(id){
   const chosen=id||null;
   if(chosen===state.settings.adapter_id)return;
-  if(chosen && !state.adapters.some(a=>a.id===chosen)){toast('Адаптер не найден',true);return;}
+  if(chosen && !state.adapters.some(a=>a.id===chosen && (a.kind!=='router'||a.state==='connected'))){
+    toast(chosen===ROUTER_ADAPTER?'Сначала войдите в MiWiFi через раздел «Роутер»':'Источник не найден',true);
+    renderAdapterOptions(); if(chosen===ROUTER_ADAPTER)changePage('router');return;
+  }
   const previous=state.settings.adapter_id;
   state.settings.adapter_id=chosen;
   if(!state.demo){
@@ -372,17 +389,20 @@ function sidebarStatus(){
   const n=connected(), info=state.snapshot?.info||{};
   const selected=state.adapters.find(a=>a.id===state.settings.adapter_id);
   const source=selected?.name||selected?.description|| (state.settings.adapter_id?'Адаптер не определён':'Все Wi-Fi-адаптеры (авто)');
-  $('ctx-connect').textContent=state.demo?'Демо · '+(n?alias(n.ssid):'нет сети'):(n?alias(n.ssid):'Нет подключения');
+  $('ctx-connect').textContent=isRouterSource()?'MiWiFi · '+(state.routerSession.ip||info.gateway||'подключён'):state.demo?'Демо · '+(n?alias(n.ssid):'нет сети'):(n?alias(n.ssid):'Нет подключения');
   $('ctx-adapter').textContent=source;
   $('ctx-adapter').title=source+(selected?.interface_name?' · '+selected.interface_name:'');
   $('ctx-gateway').textContent=info.gateway||'Не определён';
   $('ctx-networks').textContent=String(networks().length);
-  $('ctx-connect').parentElement.classList.toggle('offline',!n);
+  $('ctx-connect').parentElement.classList.toggle('offline',!n&&!isRouterSource());
 
-  $('sidebar-ssid').textContent=n?alias(n.ssid):'Нет Wi-Fi подключения';
+  $('sidebar-ssid').textContent=isRouterSource()?'Сканирование MiWiFi':n?alias(n.ssid):'Нет Wi-Fi подключения';
   $('sidebar-count').textContent=networks().length;
-  $('sidebar-state').textContent=n?'Подключено к Wi-Fi':'Wi-Fi не подключён';
-  $('sidebar-status-dot').classList.toggle('off',!n);
+  $('sidebar-state').textContent=isRouterSource()?'Данные радиомодуля роутера':n?'Подключено к Wi-Fi':'Wi-Fi не подключён';
+  const liveLabel=document.querySelector('.live-label');
+  if(liveLabel){const indicator=isRouterSource()?'MIWIFI':'LIVE';if(liveLabel.dataset.mode!==indicator){liveLabel.innerHTML=`<span class="live-dot"></span> ${indicator}`;liveLabel.dataset.mode=indicator;}}
+  const liveRssi=$('live-rssi');if(liveRssi&&isRouterSource())liveRssi.textContent='Сканирование роутером';
+  $('sidebar-status-dot').classList.toggle('off',!n&&!isRouterSource());
   $('sidebar-platform').textContent=({windows:'Windows',linux:'Linux',macos:'macOS'})[state.snapshot?.platform]||'ПК';
   $('last-scan').textContent=state.snapshot?.timestamp?`Обновлено: ${timeOnly(state.snapshot.timestamp)}`:'Нет данных';
   $('footer-info').textContent=`${state.snapshot?.platform||'ПК'} · 127.0.0.1 · интервал ${state.settings.refresh_seconds} с`;
@@ -409,7 +429,7 @@ function changePage(page){
   $('view-'+page)?.setAttribute('data-active','1');
   if(page==='signal') renderSignalSelect();
   if(page==='settings') {fillSettingsForm();loadAdapters();}
-  if(page==='speed') { measureRouterPing(); if(!state.speedServers.length)load2ipServers(); }
+  if(page==='speed') { measureRouterPing(); if(!state.speedServers.length || Date.now()-state.speedServersLastCheck>30*60*1000)load2ipServers(); }
   if(page==='router') loadRouterSession();
   if(location.hash!=='#'+page) history.replaceState(null,'','#'+page);
   renderAll();window.scrollTo({top:0,behavior:'instant'});
@@ -449,6 +469,10 @@ async function scan(){
     if(changed){
       state.lastScanStamp=data.timestamp;
       state.snapshot=data;
+      if(isRouterSource()&&data.scan_status==='completed'){
+        state.routerWifi=data.networks||[];
+        const status=$('miwifi-wifi-status');if(status)status.textContent=`Радиомодуль MiWiFi · ${timeOnly(data.timestamp)} · ${state.routerWifi.length} сетей`;
+      }
       addHistory(data);
       renderAll();
     }else if(!state.snapshot){
@@ -458,9 +482,10 @@ async function scan(){
     const status=$('scan-progress');
     if(status){
       if(state.demo) status.textContent='ДЕМО · ДАННЫЕ СИМУЛИРУЮТСЯ';
+      else if(isRouterSource()&&data.scan_in_progress)status.textContent='● MiWiFi сканирует эфир…';
       else if(data.scan_in_progress)status.textContent='● Поиск точек доступа…';
-      else if(data.scan_status && data.scan_status!=='completed')status.textContent='● Драйвер не подтвердил скан · '+(data.scan_status==='timeout'?'таймаут':'ошибка');
-      else status.textContent='● Сканирование: '+fmt(data.age_seconds, ' с назад');
+      else if(data.scan_status && data.scan_status!=='completed')status.textContent=isRouterSource()?'● MiWiFi · '+(data.scan_status==='waiting'?'ожидание':'ошибка сканирования'):'● Драйвер не подтвердил скан · '+(data.scan_status==='timeout'?'таймаут':'ошибка');
+      else status.textContent=(isRouterSource()?'● MiWiFi: ':'● Сканирование: ')+fmt(data.age_seconds, ' с назад');
     }
   }catch(e){notice('Ошибка получения данных: '+e.message);}
   finally{state.scanBusy=false;}
@@ -519,6 +544,8 @@ function startTimer(){
   if(state.liveTimer)clearInterval(state.liveTimer);
   state.intervalId=setInterval(()=>{if(!document.hidden)scan();},950);
   state.liveTimer=setInterval(live,1000);
+  if(state.speedServersTimer)clearInterval(state.speedServersTimer);
+  state.speedServersTimer=setInterval(()=>{if(!document.hidden && state.page==='speed'&&!twoIpTest.running)load2ipServers();},30*60*1000);
   if(state.pingTimer)clearInterval(state.pingTimer);
   state.pingTimer=setInterval(()=>{if(state.page==='speed'&&!document.hidden)measureRouterPing();},3000);
 }
@@ -533,7 +560,7 @@ async function deviceRefresh(active=false){
   let btn=$('devices-scan');if(btn){btn.disabled=true;btn.innerHTML=`<span class="spinner"></span> Поиск…`;}
   try{
     state.deviceData=state.demo?{devices:[{ip:'192.168.1.1',mac:'A4:91:B1:11:1A:20',type:'Роутер',hostname:'router.local'},{ip:'192.168.1.101',mac:null,type:'Этот компьютер',hostname:'desktop'},{ip:'192.168.1.108',mac:'9B:48:52:29:AA:1D',type:'Устройство',hostname:'phone'},{ip:'192.168.1.120',mac:'80:B1:C1:19:89:66',type:'Устройство',hostname:'smart-tv'}],scanned:active,gateway:'192.168.1.1',local_ip:'192.168.1.101'}:await api(active?'/api/devices/scan':'/api/devices',{method:active?'POST':'GET',timeout:90000});
-    renderDevices();toast(active?'Поиск в локальной сети завершён':'ARP-таблица обновлена');
+    renderDevices();toast(isRouterSource()?'Список клиентов MiWiFi обновлён':active?'Поиск в локальной сети завершён':'ARP-таблица обновлена');
   }catch(e){toast('Не удалось получить устройства: '+e.message,true);}
   finally{state.busy.devices=false;if(btn){btn.disabled=false;btn.innerHTML=`${icon('search')} Найти устройства`;}}
 }
@@ -589,19 +616,38 @@ function switchSpeedTab(tab){
     btn.setAttribute('aria-pressed',String(selected));
   });
 }
-async function load2ipServers(){
-  const select=$('speed-server-select');if(!select)return;
+async function load2ipServers(force=false){
+  const select=$('speed-server-select'),btn=$('speed-refresh-servers'),status=$('speed-server-update');
+  if(!select||state.speedServersLoading)return;
+  if(twoIpTest.running){if(force)toast('Остановите измерение перед обновлением списка',true);return;}
+  state.speedServersLoading=true;
+  if(btn)btn.disabled=true;
+  if(status)status.textContent='Обновляем список серверов 2ip.io…';
+  const existing=select.value||storageGet('localStorage','wifi-speed-server');
   try {
-    const response=await fetch('/2ip-servers.json',{cache:'force-cache'});
-    if(!response.ok)throw Error(`HTTP ${response.status}`);
-    const platforms=await response.json();
-    state.speedServers=platforms.filter(s=>typeof s.url==='string'&&/^wss:\/\/[a-z0-9.-]+:\d{3,5}\/ws$/i.test(s.url));
-    select.innerHTML=state.speedServers.map(s=>`<option value="${esc(s.id)}">${esc(s.city)} · ${esc(s.name)}</option>`).join('');
-    if(!state.speedServers.length)throw Error('Нет поддерживаемых площадок');
-    select.value=storageGet('localStorage','wifi-speed-server') || state.speedServers[0].id;
-    if(!select.value)select.value=state.speedServers[0].id;
-    $('speed-connect-label').textContent='Готово к измерению. Выберите сервер и нажмите «Начать тест».';
-  }catch(e){select.innerHTML='<option value="">Нет доступных площадок</option>'; $('speed-connect-label').textContent='Не удалось загрузить площадки 2ip.io';}
+    const result=await api('/api/speed/servers'+(force?'?refresh=1':''),{timeout:16000});
+    const platforms=Array.isArray(result.servers)?result.servers:[];
+    const allowed=/^wss:\/\/server-(\d+)\.2ipcore\.com:(8001|8002)\/ws$/i;
+    state.speedServers=platforms.filter(s=>typeof s.url==='string'&&allowed.test(s.url)&&String(s.id)===allowed.exec(s.url)[1]);
+    state.speedServers.sort((a,b)=>String(a.city).localeCompare(String(b.city),'ru'));
+    if(!state.speedServers.length)throw Error('Список доступных площадок пуст');
+    state.speedServersMeta=result;
+    state.speedServersLastCheck=Date.now();
+    const options=state.speedServers.map(s=>`<option value="${esc(s.id)}">${esc(s.city)} · ${esc(s.name)}</option>`).join('');
+    select.innerHTML=options;
+    const selection=existing&&state.speedServers.some(s=>s.id===existing)?existing:state.speedServers[0].id;
+    select.value=selection;
+    if(!twoIpTest?.running && selection!==existing) storageSet('localStorage','wifi-speed-server',selection);
+    const source={live:'С сайта 2ip.io',cache:'Из последнего успешного обновления',fallback:'Резервный список'}[result.source]||'Неизвестный источник';
+    const age=result.updated_at?' · '+dt(result.updated_at):'';
+    if(status){status.textContent=`${source} · ${state.speedServers.length} серверов${age}${result.error?' · Свежий список недоступен':''}`;status.title=result.error||'';}
+    if(!twoIpTest.running)$('speed-connect-label').textContent='Готово к измерению. Выберите сервер и нажмите «Начать тест».';
+    if(result.error && force)toast('Не удалось обновить 2ip.io; используется сохранённый список.',true);
+  }catch(e){
+    if(!state.speedServers.length)select.innerHTML='<option value="">Нет доступных площадок</option>';
+    if(status)status.textContent='Ошибка обновления: '+e.message;
+    if(!twoIpTest.running)$('speed-connect-label').textContent='Не удалось загрузить список серверов 2ip.io';
+  }finally{state.speedServersLoading=false;if(btn)btn.disabled=false;}
 }
 function check2ipServer(){
   if(state.wsChecking)return;
@@ -779,10 +825,11 @@ function renderRouter(){
   const auth=$('miwifi-session');
   if(online){
     if(auth.dataset.mode!=='connected'){
-      auth.innerHTML=`<div class="router-connected">${icon('check')} <div><strong>${esc(r.ip||'Роутер')}</strong><small>Сессия Xiaomi/Redmi MiWiFi активна</small></div><button type="button" class="button button-secondary button-sm" data-action="router-logout">Выйти</button></div>`;
+      auth.innerHTML=`<div class="router-connected">${icon('check')} <div><strong>${esc(r.ip||'Роутер')}</strong><small>Сессия Xiaomi/Redmi MiWiFi активна</small></div><button type="button" class="button button-primary button-sm" data-action="router-use-source">${isRouterSource()?'Выбран как источник':'Использовать для графиков'}</button><button type="button" class="button button-secondary button-sm" data-action="router-logout">Выйти</button></div>`;
       auth.dataset.mode='connected';
     }else{
       const strong=auth.querySelector('strong');if(strong)strong.textContent=r.ip||'Роутер';
+      const selectBtn=auth.querySelector('[data-action="router-use-source"]');if(selectBtn)selectBtn.textContent=isRouterSource()?'Выбран как источник':'Использовать для графиков';
     }
   } else if(auth.dataset.mode!=='login'){
     auth.innerHTML=`<form id="miwifi-login-form" class="router-login" autocomplete="off"><label>IP роутера<input class="modal-input" id="miwifi-ip" name="routerIp" inputmode="decimal" placeholder="192.168.31.1" aria-label="IP роутера" value="${esc(r.suggested_ip||'')}"/></label><label>Пароль администратора<input class="modal-input" id="miwifi-password" name="routerPassword" type="password" autocomplete="off" placeholder="Пароль панели MiWiFi" aria-label="Пароль администратора"/></label><button class="button button-primary" type="submit" id="miwifi-login-button">${icon('lock')} Войти</button></form><div id="miwifi-login-error" class="router-login-error" role="alert"></div>`;
@@ -827,7 +874,7 @@ async function routerLogin(){
   try{
     state.routerSession=await api('/api/router/login',{method:'POST',data:{ip,password},timeout:18000});
     state.routerWifi=state.routerDevices=state.routerRadios=state.routerMesh=null;
-    renderRouter();toast('Подключение к MiWiFi установлено');
+    await loadAdapters();renderRouter();toast('Подключение к MiWiFi установлено. Выберите его как источник графиков.');
     // Read-only requests are requested explicitly by the user in the panels.
   }catch(e){const error=$('miwifi-login-error');if(error)error.textContent=e.message;toast('Вход: '+e.message,true);}
   finally{input.value='';if(document.contains(button)){button.disabled=false;button.textContent='Войти';}}
@@ -836,7 +883,9 @@ async function routerLogout(){
   try{await api('/api/router/logout',{method:'POST'});}catch(e){toast(e.message,true);}
   state.routerSession={connected:false,suggested_ip:state.routerSession.ip};
   state.routerWifi=state.routerDevices=state.routerRadios=state.routerMesh=null;
-  $('miwifi-session').dataset.mode='';renderRouter();
+  $('miwifi-session').dataset.mode='';
+  if(isRouterSource()){state.settings.adapter_id=null;state.snapshot=null;state.lastScanStamp=null;state.history={};}
+  await loadAdapters();renderRouter();if(!state.demo)await forceScan();
 }
 async function routerLoad(mode){
   if(!state.routerSession?.connected)return toast('Сначала авторизуйтесь на роутере',true);
@@ -848,11 +897,14 @@ async function routerLoad(mode){
   try{
     const url=mode==='wifi'?'/api/router/wifi/scan':mode==='devices'?'/api/router/devices':mode==='mesh'?'/api/router/mesh':'/api/router/radios';
     const result=await api(url,{method:mode==='wifi'?'POST':'GET',timeout:mode==='wifi'?45000:20000});
-    if(mode==='wifi')state.routerWifi=result.networks||[];
+    if(mode==='wifi'){
+      if(!result.pending)state.routerWifi=result.networks||[];
+      if(isRouterSource())await scan();
+    }
     if(mode==='devices')state.routerDevices=result.devices||[];
     if(mode==='radios')state.routerRadios=result.radios||[];
     if(mode==='mesh')state.routerMesh=result.nodes||[];
-    if(status&&(mode==='wifi'||mode==='devices'))status.textContent=`Источник: роутер · ${timeOnly(result.timestamp||new Date().toISOString())} · ${mode==='wifi'?state.routerWifi.length:state.routerDevices.length} записей`;
+    if(status&&(mode==='wifi'||mode==='devices'))status.textContent=result.pending?'Сканирование поставлено в очередь · новые данные появятся в общих графиках':`Источник: роутер · ${timeOnly(result.timestamp||new Date().toISOString())} · ${mode==='wifi'?state.routerWifi.length:state.routerDevices.length} записей`;
     renderRouter();
   }catch(e){
     if(status)status.textContent='Ошибка API: '+e.message;
@@ -872,12 +924,14 @@ function bindEvents(){
     const el=ev.target.closest('[data-action]');if(!el)return;
     const action=el.dataset.action;
     if(action==='speed-check')return start2ipSpeedTest();
+    if(action==='speed-refresh-servers')return load2ipServers(true);
     if(action==='scan')return forceScan();
     if(action==='toggle-menu'){const on=$('sidebar').classList.toggle('open');document.body.classList.toggle('drawer-open',on);return;}
     if(action==='notice-close')return notice('');
     if(action==='export-csv')return exportNetworks();
     if(action==='export-signal')return exportSignal();
     if(action==='router-login')return routerLogin();
+    if(action==='router-use-source'){await loadAdapters();await setAdapter(ROUTER_ADAPTER);changePage('channels');return;}
     if(action==='router-logout')return routerLogout();
     if(action==='router-radios')return routerLoad('radios');
     if(action==='router-devices')return routerLoad('devices');
@@ -934,5 +988,6 @@ async function main(){
   if(state.page==='router')await loadRouterSession();
   document.querySelectorAll('.nav-item').forEach(el=>el.setAttribute('aria-current',el.dataset.page===state.page?'page':'false'));
   await scan();startTimer();await live();
+  if(state.page==='speed'&&!state.speedServers.length)load2ipServers();
 }
 main();

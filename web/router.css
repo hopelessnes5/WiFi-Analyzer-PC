@@ -30,3 +30,7 @@
 .router-no-result{font-size:12px;color:var(--muted);padding:12px 0}
 @media(max-width:900px){.router-workspace{grid-template-columns:minmax(0,1fr)}.router-access-panel{grid-column:1}}
 @media(max-width:640px){.router-login{grid-template-columns:1fr}.router-login .button{width:100%}.router-compact-row{align-items:start;gap:8px}.router-compact-row>span{max-width:45%}}
+
+/* v1.8: connected-source action has space to wrap at phone widths */
+.router-connected{flex-wrap:wrap}
+@media(max-width:640px){.router-connected>div{flex-basis:calc(100% - 36px)}.router-connected>button{flex:1 1 145px;justify-content:center}}

@@ -65,3 +65,11 @@
 .speed-progress-track{height:5px;border-radius:9px;background:#384352;overflow:hidden;margin-top:10px}
 .speed-progress-track>span{height:100%;display:block;width:0;background:linear-gradient(90deg,#e5bb6b,#f9db9d);border-radius:9px;transition:width .12s linear}
 #speed-check-server{min-width:122px}
+
+/* v1.8: compact, accessible server directory controls */
+.speed-server-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:7px}
+.speed-server-heading>label{font-size:11px;color:#a9bacd}
+.speed-server-heading .button{min-height:30px;padding:4px 10px;border-radius:10px;font-size:11px}
+.speed-server-heading .button svg{width:14px;height:14px}
+.speed-server-updated{font-size:10.5px;line-height:1.4;color:#a9bacd;margin:7px 0 0}
+@media(max-width:480px){.speed-server-heading{flex-wrap:wrap}.speed-server-heading .button{margin-left:auto}}

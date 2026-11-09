@@ -73,6 +73,7 @@ class RouterSession:
         self.token = None
         self.connected_at = None
         self.lock = threading.RLock()
+        self.scan_lock = threading.Lock()
         self.transport = urllib.request.build_opener(NoRedirect(), urllib.request.ProxyHandler({}))
 
     def status(self):
@@ -134,14 +135,25 @@ class RouterSession:
         if route not in allowed: raise RouterError('Маршрут запрещён (только чтение).')
         with self.lock:
             if not self.ip or not self.token: raise RouterError('Сначала авторизуйтесь на роутере.')
-            # RA67 wifi_list scans APCLI interfaces and sleeps between band scans.
-            # Do not apply the generic six-second timeout to an active radio scan.
-            timeout = 30 if route == 'xqnetwork/wifi_list' else 6
-            data = self._http(self.ip, '/cgi-bin/luci/;stok=' + self.token + '/api/' + route, timeout=timeout)
+            ip, token = self.ip, self.token
+        # Never hold the session lock across an active 30 s radio scan: status,
+        # adapter selection and logout must remain responsive.
+        timeout = 30 if route == 'xqnetwork/wifi_list' else 6
+        def request():
+            return self._http(ip, '/cgi-bin/luci/;stok=' + token + '/api/' + route, timeout=timeout)
+        if route == 'xqnetwork/wifi_list':
+            # The RA67 scan issues multiple serial radio operations. Serialize
+            # scans to avoid running two simultaneous APCLI scans on the router.
+            with self.scan_lock:
+                data = request()
+        else:
+            data = request()
         if data.get('code') not in (None, 0, '0'):
             code = data.get('code')
             if code in (401, 403, '401', '403'):
-                self.logout()
+                with self.lock:
+                    # A failed older request must not clear a newer login.
+                    if self.ip == ip and self.token == token: self.logout()
                 raise RouterError('Сессия роутера завершилась. Выполните вход повторно.')
             raise RouterError('API роутера не поддерживает запрос: ' + str(code))
         return data

@@ -24,6 +24,7 @@ import webbrowser
 import native_wifi
 import adapter_support
 import router_miwifi
+import speed_platforms
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -32,7 +33,7 @@ WEB = ROOT / 'web'
 DATA = ROOT / 'data'
 DATA.mkdir(exist_ok=True)
 LOCK = threading.Lock()
-APP_VERSION = '1.7.1'
+APP_VERSION = '1.8.0'
 PLATFORM = 'windows' if sys.platform.startswith('win') else 'macos' if sys.platform == 'darwin' else 'linux'
 MAC_RE = re.compile(r'(?i)\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b')
 IP_RE = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b')
@@ -118,6 +119,16 @@ def wifi_adapters():
     return adapter_support.list_adapters(command)
 
 
+ROUTER_SOURCE_ID = 'router:miwifi'
+
+def wifi_sources():
+    sources = wifi_adapters()
+    session = ROUTER_SESSION.status()
+    sources.append({'id': ROUTER_SOURCE_ID, 'name': 'Xiaomi / Redmi MiWiFi — сканирование роутером',
+                    'interface_name': session.get('ip') or 'Авторизация в разделе «Роутер»',
+                    'kind': 'router', 'state': 'connected' if session.get('connected') else 'disconnected'})
+    return sources
+
 def selected_adapter(adapter_id=None):
     adapters = wifi_adapters()
     if adapter_id:
@@ -126,6 +137,8 @@ def selected_adapter(adapter_id=None):
 
 
 def adapter_addresses(adapter_id=None):
+    if adapter_id == ROUTER_SOURCE_ID:
+        adapter_id = None  # Use PC network routing for ping/login, not virtual RF source.
     adapter = selected_adapter(adapter_id)
     if adapter:
         result = adapter_support.interface_addresses(adapter['id'], command)
@@ -376,7 +389,40 @@ def channel_scores(networks, connected=None):
     return result
 
 
+def router_snapshot(result=None):
+    """One active router radio scan, normalized to the same shape as Native Wi-Fi."""
+    started = time.monotonic()
+    status = ROUTER_SESSION.status()
+    if not status.get('connected'):
+        return {'timestamp': datetime.now(timezone.utc).isoformat(), 'platform': PLATFORM,
+                'version': APP_VERSION, 'networks': [], 'info': {'connected': None,
+                'interface': 'Роутер MiWiFi'}, 'channel_scores': {}, 'scan_ms': 0,
+                'scan_source': 'router-miwifi', 'scan_status': 'unauthorized',
+                'driver_scan_completed': False, 'error': 'Для сканирования войдите в разделе «Роутер».',
+                'adapter_id': ROUTER_SOURCE_ID}
+    result = result if result is not None else router_scan_wifi()
+    addresses = adapter_addresses(None)
+    nets = []
+    for entry in result['networks']:
+        net = normalize_network(entry['ssid'], entry['bssid'], entry.get('dbm'),
+                                entry.get('channel'), security=entry.get('security', ''),
+                                band_hint=entry.get('band'), estimated=False)
+        net['source'] = 'router-miwifi'
+        net['adapter_id'] = ROUTER_SOURCE_ID
+        nets.append(net)
+    info = {'connected': None, 'ip': addresses.get('ip'), 'gateway': status.get('ip'),
+            'interface': 'MiWiFi · ' + str(status.get('ip')), 'adapter_id': ROUTER_SOURCE_ID,
+            'router_vendor': 'Xiaomi / Redmi', 'link_tx_mbps': None, 'link_rx_mbps': None}
+    return {'timestamp': result['timestamp'], 'platform': PLATFORM, 'version': APP_VERSION,
+            'networks': nets, 'info': info, 'channel_scores': channel_scores(nets),
+            'scan_source': 'router-miwifi', 'scan_status': 'completed',
+            'driver_scan_completed': True, 'scan_ms': round((time.monotonic()-started)*1000),
+            'error': None, 'adapter_id': ROUTER_SOURCE_ID}
+
+
 def snapshot(adapter_id=None):
+    if adapter_id == ROUTER_SOURCE_ID:
+        return router_snapshot()
     started = time.monotonic()
     nets, error = get_scan(adapter_id) if adapter_id else get_scan()
     info = details(nets, adapter_id)
@@ -427,12 +473,24 @@ class ScanCache:
     def request_refresh(self):
         self.wake.set()
 
+    def accept_router_scan(self, payload):
+        """Publish scan initiated from MiWiFi panel into the shared graphs."""
+        with self.lock:
+            if self.adapter_id != ROUTER_SOURCE_ID: return
+            generation = self.generation
+        fresh = router_snapshot(payload)
+        with self.lock:
+            if self.adapter_id == ROUTER_SOURCE_ID and self.generation == generation:
+                self.latest = fresh
+                self.completed_at = time.time()
+
+
     def get(self):
         with self.lock:
             latest = self.latest.copy() if self.latest is not None else {
                 'timestamp': None, 'platform': PLATFORM, 'version': APP_VERSION,
                 'networks': [], 'info': {'connected': None}, 'channel_scores': {},
-                'scan_ms': 0, 'scan_source': 'native-wifi' if PLATFORM == 'windows' else PLATFORM,
+                'scan_ms': 0, 'scan_source': 'router-miwifi' if self.adapter_id == ROUTER_SOURCE_ID else ('native-wifi' if PLATFORM == 'windows' else PLATFORM),
                 'scan_status': 'waiting', 'driver_scan_completed': False, 'error': None}
             latest['adapter_id'] = self.adapter_id
             latest['scan_in_progress'] = self.scanning or self.latest is None
@@ -454,7 +512,8 @@ class ScanCache:
                 fresh = {'timestamp': datetime.now(timezone.utc).isoformat(),
                          'platform': PLATFORM, 'version': APP_VERSION, 'networks': [],
                          'info': {'connected': None}, 'channel_scores': {},
-                         'error': str(exc), 'scan_ms': 0}
+                         'error': str(exc), 'scan_ms': 0, 'scan_source': 'router-miwifi' if adapter_id == ROUTER_SOURCE_ID else 'native-wifi',
+                         'scan_status': 'error', 'driver_scan_completed': False}
             with self.lock:
                 if generation != self.generation:
                     self.scanning = False
@@ -469,7 +528,7 @@ class ScanCache:
                                    'driver_scan_completed': False}
                 # Preserve timestamp of last confirmed scan on failure.
                 self.scanning = False
-                delay = self.interval
+                delay = max(self.interval, 25) if adapter_id == ROUTER_SOURCE_ID else self.interval
             self.wake.wait(delay)
             self.wake.clear()
 
@@ -478,6 +537,9 @@ SCAN_CACHE = ScanCache()
 
 
 def live_signal(adapter_id=None):
+    if adapter_id == ROUTER_SOURCE_ID:
+        return {'timestamp': datetime.now(timezone.utc).isoformat(), 'connected': None,
+                'estimated': False, 'network_updates': [], 'source': 'router-miwifi'}
     # Fast read of connected Wi-Fi AP only; never claims a fresh full scan.
     value = {'timestamp': datetime.now(timezone.utc).isoformat(),
              'connected': None, 'estimated': PLATFORM == 'windows'}
@@ -553,6 +615,10 @@ def identify_lan_device(dev, gateway=None):
 
 
 def scan_devices(active=False):
+    if SCAN_CACHE.adapter_id == ROUTER_SOURCE_ID:
+        devices = router_read_devices()
+        return {**devices, 'scanned': True, 'gateway': ROUTER_SESSION.status().get('ip'),
+                'local_ip': adapter_addresses(None).get('ip')}
     addresses = adapter_addresses(SCAN_CACHE.adapter_id)
     info_ip = addresses['ip']
     if active:
@@ -637,7 +703,7 @@ def diagnostics():
 
 def router_ping():
     addresses = adapter_addresses(SCAN_CACHE.adapter_id)
-    gw = addresses['gateway']
+    gw = ROUTER_SESSION.status().get('ip') if SCAN_CACHE.adapter_id == ROUTER_SOURCE_ID else addresses['gateway']
     if not gw:
         return {'ip': None, 'ok': False, 'ms': None, 'detail': 'У выбранного адаптера нет IPv4-шлюза',
                 'timestamp': datetime.now(timezone.utc).isoformat()}
@@ -660,6 +726,7 @@ def write_json(file, payload):
 
 
 ROUTER_SESSION = router_miwifi.RouterSession()
+SPEED_PLATFORMS = speed_platforms.SpeedPlatforms(WEB / '2ip-servers.json', DATA / 'speed_servers_cache.json')
 
 
 def router_state():
@@ -695,7 +762,7 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
-    server_version = 'WiFiAnalyzerPC/1.7.1'
+    server_version = 'WiFiAnalyzerPC/1.8.0'
     def log_message(self, fmt, *args):
         if not (self.path.startswith('/api/snapshot') or self.path.startswith('/api/live')):
             print('[HTTP]', fmt % args)
@@ -717,8 +784,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == '/api/snapshot': return self.send(200, SCAN_CACHE.get())
             if path == '/api/live': return self.send(200, live_signal(SCAN_CACHE.adapter_id))
+            if path == '/api/speed/servers':
+                refresh = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get('refresh', ['0'])[0] == '1'
+                return self.send(200, SPEED_PLATFORMS.get(force=refresh))
             if path == '/api/adapters':
-                return self.send(200, {'adapters': wifi_adapters(), 'selected': SCAN_CACHE.adapter_id})
+                return self.send(200, {'adapters': wifi_sources(), 'selected': SCAN_CACHE.adapter_id})
             if path == '/api/devices': return self.send(200, scan_devices())
             if path == '/api/router/session': return self.send(200, router_state())
             if path == '/api/router/devices': return self.send(200, router_read_devices())
@@ -760,8 +830,25 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/devices/scan': return self.send(200, scan_devices(active=True))
             if path == '/api/diagnostics': return self.send(200, diagnostics())
             if path == '/api/router/ping': return self.send(200, router_ping())
-            if path == '/api/router/logout': return self.send(200, ROUTER_SESSION.logout())
-            if path == '/api/router/wifi/scan': return self.send(200, router_scan_wifi())
+            if path == '/api/router/logout':
+                result = ROUTER_SESSION.logout()
+                if SCAN_CACHE.adapter_id == ROUTER_SOURCE_ID:
+                    SCAN_CACHE.set_adapter(None)
+                    saved = read_json(DATA / 'settings.json', {})
+                    saved['adapter_id'] = None
+                    write_json(DATA / 'settings.json', saved)
+                return self.send(200, result)
+            if path == '/api/router/wifi/scan':
+                if SCAN_CACHE.adapter_id == ROUTER_SOURCE_ID:
+                    # Already driven by the shared worker; queue another scan
+                    # instead of starting a competing slow APCLI scan.
+                    SCAN_CACHE.request_refresh()
+                    current = SCAN_CACHE.get()
+                    return self.send(200, {'networks': current.get('networks', []), 'source': 'router',
+                        'pending': True, 'timestamp': current.get('timestamp'),
+                        'note': 'Сканирование выполняется в общем фоновом потоке.'})
+                result = router_scan_wifi()
+                return self.send(200, result)
             if path == '/api/router/login':
                 obj = self.read_body(max_bytes=2048)
                 addresses = adapter_addresses(SCAN_CACHE.adapter_id)
@@ -777,7 +864,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(400, {'error': 'Неверный формат псевдонимов'})
                 adapter_id = obj.get('adapter_id') or None
                 if adapter_id is not None:
-                    if not isinstance(adapter_id, str) or len(adapter_id) > 100 or not any(a['id']==adapter_id for a in wifi_adapters()):
+                    if not isinstance(adapter_id, str) or len(adapter_id) > 100 or not any(a['id']==adapter_id and (a['id']!=ROUTER_SOURCE_ID or a['state']=='connected') for a in wifi_sources()):
                         return self.send(400, {'error':'Выбранный Wi-Fi-адаптер не найден'})
                 data = {'aliases': {str(k)[:100]: str(v)[:100] for k, v in aliases.items()},
                         'adapter_id': adapter_id,
