@@ -15,7 +15,7 @@
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <div class="brand-icon"><span class="brand-mark" data-icon="wifi"></span></div>
-      <div><div class="brand-name">WiFi<span>Analyzer</span></div><div class="brand-version">PC EDITION <span>1.1</span></div></div>
+      <div><div class="brand-name">WiFi<span>Analyzer</span></div><div class="brand-version">PC EDITION <span>1.2</span></div></div>
     </div>
     <div class="nav-label">РАБОЧАЯ ОБЛАСТЬ</div>
     <nav class="navigation" aria-label="Основное меню">
@@ -38,7 +38,7 @@
   <main class="main-content">
     <header class="topbar">
       <div class="topbar-left"><button class="icon-btn menu-btn" data-action="toggle-menu" title="Меню"><span data-icon="menu"></span></button><div class="breadcrumb">АНАЛИТИКА <span>/</span> <span id="breadcrumb-current">График каналов</span></div></div>
-      <div class="topbar-right"><span class="live-label"><span class="live-dot"></span> LIVE</span><span class="live-rssi" id="live-rssi">— dBm</span><span class="scan-progress" id="scan-progress">Сканирование…</span><div class="vertical-divider"></div><span class="last-scan" id="last-scan">Ожидание сканирования</span><button class="button button-secondary button-sm" id="scan-now" data-action="scan"><span data-icon="refresh"></span><span>Сканировать</span></button></div>
+      <div class="topbar-right"><label class="adapter-top" for="adapter-select">Wi-Fi адаптер <select class="select" id="adapter-select" aria-label="Адаптер для сканирования"><option value="">Все адаптеры (авто)</option></select></label><span class="live-label"><span class="live-dot"></span> LIVE</span><span class="live-rssi" id="live-rssi">— dBm</span><span class="scan-progress" id="scan-progress">Сканирование…</span><div class="vertical-divider"></div><span class="last-scan" id="last-scan">Ожидание сканирования</span><button class="button button-secondary button-sm" id="scan-now" data-action="scan"><span data-icon="refresh"></span><span>Сканировать</span></button></div>
     </header>
     <div class="page-body">
       <div class="demo-banner hidden" id="demo-banner"><span data-icon="info"></span> Режим демонстрации: отображаются вымышленные сети. Реальные измерения отключены. <button data-action="demo-off">Вернуться к реальным данным</button></div>
@@ -93,28 +93,21 @@
         </div>
       </section>
       <section class="view" id="view-speed">
-        <div class="page-heading">
-          <div><div class="overline">ПРОПУСКНАЯ СПОСОБНОСТЬ</div><h1>Тест скорости<span class="heading-accent">.</span></h1><p>Задержка, скорость загрузки и отдачи через интернет.</p></div>
-          <button class="button button-primary" data-action="speed-test" id="speed-btn"><span data-icon="play"></span> Начать тест</button>
-        </div>
-        <div class="panel speed-panel">
-          <div class="speed-gauge-wrap">
-            <div class="speed-visual">
-              <svg id="speed-gauge" viewBox="0 0 420 230" aria-label="Скорость загрузки"><path d="M 55 197 A 155 155 0 0 1 365 197" fill="none" stroke="#232b43" stroke-width="24" stroke-linecap="round"/><path id="speed-gauge-bar" d="M 55 197 A 155 155 0 0 1 365 197" fill="none" stroke="url(#gauge-gradient)" stroke-width="24" stroke-linecap="round" stroke-dasharray="0 487"/><defs><linearGradient id="gauge-gradient"><stop offset="0" stop-color="#655aff"/><stop offset="1" stop-color="#35d5d2"/></linearGradient></defs></svg>
-              <div class="speed-main-value"><strong id="speed-main">—</strong><span>Мбит/с</span><small>СКОРОСТЬ ЗАГРУЗКИ</small></div>
-            </div>
-            <p id="speed-status-text" class="speed-status">Запустите тест для получения результатов</p>
+        <div class="page-heading"><div><div class="overline">ИЗМЕРЕНИЕ СОЕДИНЕНИЯ</div><h1>Тест скорости<span class="heading-accent">.</span></h1><p>Официальный тест 2ip.io и отдельная задержка до локального маршрутизатора.</p></div><a class="button button-secondary" href="https://2ip.io/ru/speed/" target="_blank" rel="noopener noreferrer"><span data-icon="external"></span> Открыть на 2ip.io</a></div>
+        <div class="speed-new-layout">
+          <div class="panel speed-2ip-panel">
+            <div class="panel-heading"><div><div class="eyebrow">ИНТЕРНЕТ</div><h2>Тест скорости 2ip.io</h2></div><span class="small-muted">Виджет 2ip.io</span></div>
+            <div class="speed-2ip-frame"><iframe id="speed-2ip-widget" title="Официальный тест скорости 2ip.io" src="https://2ip.io/ru/speed-widget/" loading="lazy" referrerpolicy="no-referrer" allow="fullscreen"></iframe></div>
+            <p class="small-muted">Для запуска теста нажмите кнопку внутри виджета. Если страница не загрузилась, откройте 2ip.io в новой вкладке. Результаты измеряет и отображает 2ip.io, приложение не считывает их из стороннего iframe.</p>
           </div>
-          <div class="speed-values">
-            <div class="speed-value"><span class="speed-icon"><span data-icon="download"></span></span><span>Загрузка</span><strong id="speed-down">— <small>Мбит/с</small></strong></div>
-            <div class="speed-value"><span class="speed-icon purple"><span data-icon="upload"></span></span><span>Отдача</span><strong id="speed-up">— <small>Мбит/с</small></strong></div>
-            <div class="speed-value"><span class="speed-icon orange"><span data-icon="activity"></span></span><span>Задержка</span><strong id="speed-ping">— <small>мс</small></strong></div>
+          <div class="panel speed-router-panel">
+            <div class="panel-heading"><div><div class="eyebrow">ЛОКАЛЬНАЯ СЕТЬ</div><h2>Пинг до роутера</h2></div><button class="button button-secondary button-sm" id="router-ping-button" data-action="ping-router"><span data-icon="refresh"></span> Проверить</button></div>
+            <div class="router-latency"><strong id="router-ping-value">—</strong><span>мс · ICMP</span></div>
+            <div class="router-ping-state" id="router-ping-state">Ожидание измерения</div>
+            <div class="divider-soft"></div>
+            <div id="speed-router-details"></div>
+            <p class="small-muted" style="margin-top:16px">Пинг выполняется с этого ПК к IPv4-шлюзу выбранного адаптера. Отсутствие ICMP-ответа не обязательно означает неисправность роутера.</p>
           </div>
-        </div>
-        <div class="panel">
-          <div class="panel-heading"><div><h2>История измерений</h2></div></div>
-          <div class="table-scroller"><table class="data-table speed-history-table"><thead><tr><th>ДАТА И ВРЕМЯ</th><th>ЗАГРУЗКА</th><th>ОТДАЧА</th><th>ЗАДЕРЖКА</th></tr></thead><tbody id="speed-history"></tbody></table></div>
-          <p class="small-muted">Оценочный тест с ограниченным объёмом трафика через Cloudflare. Точность зависит от сервера, состояния канала и размера тестовых данных.</p>
         </div>
       </section>
       <section class="view" id="view-settings">
@@ -125,6 +118,7 @@
         <div class="settings-grid">
           <div class="panel">
             <div class="panel-heading"><div><div class="eyebrow">СКАНИРОВАНИЕ</div><h2>Мониторинг</h2></div></div>
+            <div class="setting-row"><div><h3>Wi-Fi-адаптер</h3><p>Источник сканирования и маршрута к роутеру. Можно выбрать конкретное устройство.</p></div><select id="setting-adapter" class="select"><option value="">Все адаптеры (авто)</option></select></div>
             <div class="setting-row"><div><h3>Интервал обновления</h3><p>Период полного сканирования. Показания подключённой сети проверяются каждую секунду.</p></div><select id="setting-interval" class="select"><option value="2">2 сек.</option><option value="4">4 сек.</option><option value="5">5 сек.</option><option value="10">10 сек.</option><option value="15">15 сек.</option><option value="30">30 сек.</option><option value="60">60 сек.</option></select></div>
             <div class="setting-row"><div><h3>Минимальный уровень сигнала</h3><p>Слабые точки доступа будут скрыты из таблиц.</p></div><select id="setting-signal" class="select"><option value="-100">Все сети</option><option value="-90">−90 dBm</option><option value="-80">−80 dBm</option><option value="-70">−70 dBm</option><option value="-60">−60 dBm</option></select></div>
             <div class="setting-row"><div><h3>Показывать скрытые SSID</h3><p>Точки доступа без опубликованного имени.</p></div><label class="switch"><input type="checkbox" id="setting-hidden" checked><span></span></label></div>

@@ -42,8 +42,8 @@ const timeOnly = (v) => {try{return new Date(v).toLocaleTimeString('ru-RU',{hour
 const PAGES = {overview:'Обзор',networks:'Wi-Fi сети',channels:'Анализ каналов',signal:'История сигнала',devices:'Устройства в сети',diagnostics:'Диагностика',speed:'Тест скорости',settings:'Настройки'};
 const state = {
   page: 'channels', band: '2.4 GHz', snapshot: null, deviceData: null, diagnostics: null,
-  latestSpeed: null, speedHistory: [], demo: storageGet('sessionStorage','wifi-demo') === '1' || new URLSearchParams(location.search).has('demo'),
-  settings: {aliases:{}, refresh_seconds:4, min_signal:-100, hidden:true},
+  adapters: [], routerPing: null, pingBusy:false, demo: storageGet('sessionStorage','wifi-demo') === '1' || new URLSearchParams(location.search).has('demo'),
+  settings: {aliases:{}, refresh_seconds:4, min_signal:-100, hidden:true, adapter_id:null},
   history: {}, selectedAP: '', scanBusy:false, liveBusy:false, lastScanStamp:null, busy:{}, intervalId:null, liveTimer:null, toastId:null,
   search:'', networkBand:'all', networkSort:'signal'
 };
@@ -106,7 +106,7 @@ function renderHero(){
     $('connection-hero').innerHTML=`<div class="hero-content"><div class="hero-label">${icon('wifi')} СОСТОЯНИЕ WI-FI</div><h2>Нет активного подключения</h2><div class="hero-description"><span>Проверьте Wi-Fi-адаптер и подключение к сети</span></div></div><div class="hero-signal"><strong>—</strong><span>dBm</span></div>`;
     return;
   }
-  $('connection-hero').innerHTML=`<div class="hero-content"><div class="hero-label">${icon('wifi')} ВАША ТЕКУЩАЯ СЕТЬ</div><h2 title="${esc(n.ssid)}">${esc(alias(n.ssid))}</h2><div class="hero-description"><span>${icon('router')} ${esc(n.bssid||'BSSID не определён')}</span><i></i><span>${esc(n.band||'—')}</span><i></i><span>Канал ${esc(n.channel||'—')}</span><i></i><span>${esc(n.security||'—')}</span></div></div><div class="hero-actions"><div class="hero-signal"><strong>${fmt(n.dbm)}</strong><span>dBm${n.estimated?' ≈':''}</span></div></div>`;
+  $('connection-hero').innerHTML=`<div class="hero-content"><div class="hero-label">${icon('wifi')} ВАША ТЕКУЩАЯ СЕТЬ</div><h2 title="${esc(n.ssid)}">${esc(alias(n.ssid))}</h2><div class="hero-description"><span>${icon('router')} ${esc(n.bssid||'BSSID не определён')}</span><i></i><span>${esc(n.band||'—')}</span><i></i><span>Канал ${esc(n.channel||'—')}</span><i></i><span>${esc(n.security||'—')}</span>${info.router_vendor?`<i></i><span>Производитель: ${esc(info.router_vendor)}</span>`:''}</div></div><div class="hero-actions"><div class="hero-signal"><strong>${fmt(n.dbm)}</strong><span>dBm${n.estimated?' ≈':''}</span></div></div>`;
 }
 function renderMetrics() {
   const ns=networks(), n=connected(), info=state.snapshot?.info||{};
@@ -273,26 +273,72 @@ function renderDiagnostics(){
     $('diagnostics-list').innerHTML=t.map(x=>`<div class="diagnostic-row"><span class="diagnostic-status ${x.ok?'':'fail'}">${icon(x.ok?'check':'alert')}</span><div><strong>${esc(x.name)}</strong><p>${esc(x.detail)}</p></div></div>`).join('');
   }
   const info=state.snapshot?.info||{}, n=info.connected||{};
-  $('diagnostics-info').innerHTML=[['Сеть (SSID)',alias(n.ssid)||'—'],['BSSID',n.bssid||'—'],['IPv4 компьютера',info.ip||'—'],['Шлюз',info.gateway||'—'],['Интерфейс',info.interface||'—'],['TX link rate',info.link_tx_mbps?`${fmt(info.link_tx_mbps)} Мбит/с`:'—'],['RX link rate',info.link_rx_mbps?`${fmt(info.link_rx_mbps)} Мбит/с`:'—'],['Частота',n.frequency?`${fmt(n.frequency)} МГц`:'—']].map(([a,b])=>`<div class="detail-pair"><span>${esc(a)}</span><strong>${esc(b)}</strong></div>`).join('');
-  $('router-access').innerHTML=info.gateway?`<a class="router-link" href="http://${encodeURI(info.gateway)}/" target="_blank" rel="noreferrer noopener">${icon('external')} Открыть http://${esc(info.gateway)}/</a><p class="small-muted">Адрес панели управления зависит от настроек роутера. Понадобятся его учётные данные.</p>`:'<p class="small-muted">Адрес шлюза не определён.</p>';
+  $('diagnostics-info').innerHTML=[['Сеть (SSID)',alias(n.ssid)||'—'],['BSSID',n.bssid||'—'],['IPv4 компьютера',info.ip||'—'],['Шлюз роутера',info.gateway||'—'],['Производитель шлюза',info.gateway_vendor||'Не определён'],['MAC шлюза',info.gateway_mac||'—'],['Производитель точки доступа',info.ap_vendor||'Не определён'],['Интерфейс',info.interface||'—'],['TX link rate',info.link_tx_mbps?`${fmt(info.link_tx_mbps)} Мбит/с`:'—'],['RX link rate',info.link_rx_mbps?`${fmt(info.link_rx_mbps)} Мбит/с`:'—'],['Частота',n.frequency?`${fmt(n.frequency)} МГц`:'—']].map(([a,b])=>`<div class="detail-pair"><span>${esc(a)}</span><strong>${esc(b)}</strong></div>`).join('');
+  $('router-access').innerHTML=info.gateway?`<a class="router-link" href="http://${encodeURI(info.gateway)}/" target="_blank" rel="noreferrer noopener">${icon('external')} Открыть http://${esc(info.gateway)}/</a><p class="small-muted">Определение по OUI может показать производителя сетевого модуля, а не марку устройства. Адрес панели управления может отличаться от адреса шлюза.</p>`:'<p class="small-muted">Адрес шлюза не определён.</p>';
 }
 function renderSpeed(){
-  const x=state.latestSpeed;
-  const d=x?.download_mbps,p=x?.ping_ms,u=x?.upload_mbps;
-  $('speed-down').innerHTML=`${fmt(d)} <small>Мбит/с</small>`;
-  $('speed-up').innerHTML=`${fmt(u)} <small>Мбит/с</small>`;
-  $('speed-ping').innerHTML=`${fmt(p)} <small>мс</small>`;
-  $('speed-main').textContent=fmt(d);
-  const max=150, ratio=d==null?0:Math.min(1,Math.log10(d+1)/Math.log10(max+1));
-  $('speed-gauge-bar').setAttribute('stroke-dasharray',`${(487*ratio).toFixed(0)} 487`);
-  if(x&&!state.busy.speed) $('speed-status-text').textContent=x.warnings?.length?`Тест завершён с замечаниями: ${x.warnings.join(' | ')}`:'Последнее измерение: '+dt(x.timestamp);
-  $('speed-history').innerHTML=state.speedHistory.length?state.speedHistory.slice(0,20).map(x=>`<tr><td>${dt(x.timestamp)}</td><td>${fmt(x.download_mbps)} Мбит/с</td><td>${fmt(x.upload_mbps)} Мбит/с</td><td>${fmt(x.ping_ms)} мс</td></tr>`).join(''):'<tr><td class="empty-table" colspan="4">Здесь появятся результаты тестов</td></tr>';
+  const info=state.snapshot?.info||{}, p=state.routerPing;
+  $('router-ping-value').textContent=p?.ms != null ? fmt(p.ms) : '—';
+  $('router-ping-state').textContent=state.pingBusy?'Измерение…':p?.ok ? (p.ms==null?p.detail:`Ответ получен · ${timeOnly(p.timestamp)}`):p?.detail||'Ожидание измерения';
+  const gw=p?.ip||info.gateway||'—';
+  const rows=[['Шлюз',gw],['Адаптер',info.interface||'—'],['Производитель роутера (OUI)',info.router_vendor||'Не определён'],['Источник производителя',info.vendor_source||'—'],['BSSID точки доступа',info.connected?.bssid||'—']];
+  $('speed-router-details').innerHTML=rows.map(([a,b])=>`<div class="detail-pair"><span>${esc(a)}</span><strong>${esc(b)}</strong></div>`).join('');
+}
+function renderAdapterOptions(){
+  const values=[{id:'',name:'Все адаптеры (авто)',state:''},...state.adapters];
+  const markup=values.map(a=>`<option value="${esc(a.id)}">${esc(a.name||a.description||a.id)}${a.state==='connected'?' · подключён':''}</option>`).join('');
+  for(const key of ['adapter-select','setting-adapter']){
+    const el=$(key);if(!el)continue;
+    const signature=values.map(a=>a.id+':'+a.name+':'+a.state).join('|');
+    if(el.dataset.signature!==signature){el.innerHTML=markup;el.dataset.signature=signature;}
+    el.value=state.settings.adapter_id||'';
+    if(el.selectedIndex < 0)el.value='';
+  }
+}
+async function loadAdapters(){
+  if(state.demo){state.adapters=[{id:'demo-wifi',name:'Демонстрационный Wi-Fi',state:'connected'}];renderAdapterOptions();return;}
+  try{
+    const data=await api('/api/adapters',{timeout:18000});
+    state.adapters=data.adapters||[];
+    if(state.settings.adapter_id && !state.adapters.some(a=>a.id===state.settings.adapter_id)){
+      state.settings.adapter_id=null;
+    }
+    renderAdapterOptions();
+  }catch(e){console.warn('Wi-Fi adapters:',e.message);}
+}
+async function setAdapter(id){
+  const chosen=id||null;
+  if(chosen===state.settings.adapter_id)return;
+  if(chosen && !state.adapters.some(a=>a.id===chosen)){toast('Адаптер не найден',true);return;}
+  const previous=state.settings.adapter_id;
+  state.settings.adapter_id=chosen;
+  if(!state.demo){
+    try{state.settings=await api('/api/settings',{method:'POST',data:state.settings});}
+    catch(e){state.settings.adapter_id=previous;renderAdapterOptions();toast('Не удалось выбрать адаптер: '+e.message,true);return;}
+  }
+  state.snapshot=null;state.lastScanStamp=null;state.deviceData=null;state.diagnostics=null;
+  state.history={};state.routerPing=null;state.selectedAP='';
+  try{localStorage.removeItem('wifi-history-v1');}catch{}
+  renderAdapterOptions();renderAll();
+  await forceScan();
+  if(state.page==='speed')await measureRouterPing();
+  toast('Источник данных обновлён');
+}
+async function measureRouterPing(){
+  if(state.pingBusy)return;
+  state.pingBusy=true;renderSpeed();
+  try{
+    state.routerPing=state.demo?{ip:'192.168.1.1',ms:2.3,ok:true,timestamp:new Date().toISOString()}:
+      await api('/api/router/ping',{method:'POST',timeout:6500});
+  }catch(e){state.routerPing={ms:null,ok:false,detail:e.message};}
+  finally{state.pingBusy=false;renderSpeed();}
 }
 function renderAliasList(){
   const items=Object.entries(state.settings.aliases||{});
   $('alias-list').innerHTML=items.length?items.map(([ssid,name])=>`<div class="alias-item"><div><strong>${esc(name)}</strong><small>SSID: ${esc(ssid)}</small></div><div class="alias-item-actions"><button title="Изменить" data-action="alias-edit" data-ssid="${encodeURIComponent(ssid)}">${icon('pencil')}</button><button title="Удалить" data-action="alias-delete" data-ssid="${encodeURIComponent(ssid)}">${icon('trash')}</button></div></div>`).join(''):`<p class="small-muted">Псевдонимов пока нет. Их можно добавить здесь или в списке сетей.</p>`;
 }
 function fillSettingsForm(){
+  renderAdapterOptions();
   $('setting-interval').value=String(state.settings.refresh_seconds);
   $('setting-signal').value=String(state.settings.min_signal);
   $('setting-hidden').checked=state.settings.hidden;
@@ -330,7 +376,8 @@ function changePage(page){
   document.title=`${PAGES[page]} — WiFi Analyzer PC`;
   $('view-'+page)?.setAttribute('data-active','1');
   if(page==='signal') renderSignalSelect();
-  if(page==='settings') fillSettingsForm();
+  if(page==='settings') {fillSettingsForm();loadAdapters();}
+  if(page==='speed') measureRouterPing();
   renderAll();window.scrollTo({top:0,behavior:'instant'});
 }
 function demonstrationSnapshot(){
@@ -437,15 +484,13 @@ function startTimer(){
   if(state.liveTimer)clearInterval(state.liveTimer);
   state.intervalId=setInterval(()=>{if(!document.hidden)scan();},950);
   state.liveTimer=setInterval(live,1000);
+  if(state.pingTimer)clearInterval(state.pingTimer);
+  state.pingTimer=setInterval(()=>{if(state.page==='speed'&&!document.hidden)measureRouterPing();},3000);
 }
 
 async function loadSettings(){
   if(state.demo)return;
   try{state.settings={...state.settings,...await api('/api/settings')};}catch(e){console.warn('Settings:',e.message);}
-}
-async function loadHistory(){
-  if(state.demo){state.speedHistory=[];return;}
-  try{state.speedHistory=await api('/api/speed/history');state.latestSpeed=state.speedHistory[0]||null;}catch(e){console.warn('History:',e.message);}
 }
 async function deviceRefresh(active=false){
   if(state.busy.devices)return;
@@ -466,21 +511,12 @@ async function runDiagnostics(){
   }catch(e){toast('Ошибка проверки: '+e.message,true);$('diag-status').textContent='Ошибка';}
   finally{state.busy.diagnostics=false;btn.disabled=false;btn.innerHTML=`${icon('play')} Запустить проверку`;}
 }
-async function runSpeed(){
-  if(state.busy.speed)return;state.busy.speed=true;const btn=$('speed-btn');
-  btn.disabled=true;btn.innerHTML='<span class="spinner"></span> Измерение…';$('speed-status-text').textContent='Измерение задержки и скорости через интернет…';
-  try{
-    const data=state.demo?{ping_ms:18.7,download_mbps:194.6,upload_mbps:62.4,timestamp:new Date().toISOString(),warnings:[]}:await api('/api/speed/run',{method:'POST',timeout:90000});
-    state.latestSpeed=data;
-    if(data.download_mbps!=null||data.upload_mbps!=null||data.ping_ms!=null)state.speedHistory.unshift(data);
-    toast(data.warnings?.length?'Тест завершён с предупреждениями':'Тест скорости завершён',!!data.warnings?.length);
-  }catch(e){toast('Ошибка теста скорости: '+e.message,true);$('speed-status-text').textContent=e.message;}
-  finally{state.busy.speed=false;btn.disabled=false;btn.innerHTML=`${icon('play')} Начать тест`;renderSpeed();}
-}
 async function saveSettings(){
   state.settings.refresh_seconds=Number($('setting-interval').value);
   state.settings.min_signal=Number($('setting-signal').value);
   state.settings.hidden=$('setting-hidden').checked;
+  const adapterChanged=state.settings.adapter_id!==($('setting-adapter').value||null);
+  if(adapterChanged){await setAdapter($('setting-adapter').value);}
   if(!state.demo){try{state.settings=await api('/api/settings',{method:'POST',data:state.settings});}catch(e){toast('Ошибка сохранения: '+e.message,true);return;}}
   startTimer();toast('Настройки сохранены');renderAll();
 }
@@ -505,7 +541,7 @@ function exportSignal(){
 async function demoToggle(on){
   state.demo=on;storageSet('sessionStorage','wifi-demo',on?'1':'0');
   state.snapshot=null;state.lastScanStamp=null;state.deviceData=null;state.diagnostics=null;state.history={};state.selectedAP='';
-  if(!on){await loadSettings();await loadHistory();}else{state.latestSpeed=null;state.speedHistory=[];}
+  if(!on){await loadSettings();await loadAdapters();}else{await loadAdapters();}
   fillSettingsForm();startTimer();await scan();toast(on?'Демонстрационный режим включён':'Реальное сканирование включено');
 }
 function bindEvents(){
@@ -524,7 +560,7 @@ function bindEvents(){
     if(action==='devices-scan')return deviceRefresh(true);
     if(action==='devices-refresh')return deviceRefresh(false);
     if(action==='diagnose')return runDiagnostics();
-    if(action==='speed-test')return runSpeed();
+    if(action==='ping-router')return measureRouterPing();
     if(action==='save-settings')return saveSettings();
     if(action==='demo-toggle')return demoToggle(!state.demo);
     if(action==='demo-off')return demoToggle(false);
@@ -545,13 +581,14 @@ function bindEvents(){
   $('network-band').addEventListener('change',e=>{state.networkBand=e.target.value;renderNetworks();});
   $('network-sort').addEventListener('change',e=>{state.networkSort=e.target.value;renderNetworks();});
   $('signal-ap').addEventListener('change',e=>{state.selectedAP=e.target.value;renderSignal();});
+  $('adapter-select').addEventListener('change',e=>setAdapter(e.target.value));
   $('alias-modal').addEventListener('click',e=>{if(e.target.id==='alias-modal')$('alias-modal').classList.add('hidden');});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('alias-modal').classList.add('hidden');$('sidebar').classList.remove('open');}});
 }
 async function main(){
   bindEvents();
   try{let h=JSON.parse(localStorage.getItem('wifi-history-v1')||'{}');if(h&&typeof h==='object'&&!Array.isArray(h))state.history=h;}catch{}
-  await loadSettings();fillSettingsForm();await loadHistory();
+  await loadSettings();await loadAdapters();fillSettingsForm();
   await scan();startTimer();await live();
 }
 main();

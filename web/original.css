@@ -99,3 +99,18 @@ html{background:#090909}body{background:var(--bg);font-size:13px;line-height:1.4
 
 /* The desktop/mobile navigation is already visible; no overlay menu needed. */
 .menu-btn{display:none!important}
+/* v1.2 Wi-Fi interface selection, native 2ip speed widget and router latency. */
+.adapter-top{display:flex;align-items:center;gap:8px;color:#c3c3c3;font-size:11px;white-space:nowrap}
+.adapter-top .select{font-size:11px;min-width:140px;max-width:240px;max-height:34px;padding:6px 10px!important;background:#262626!important;color:#f8f8f8!important;border-radius:5px!important}
+.speed-new-layout{display:grid;grid-template-columns:minmax(430px,1.65fr) minmax(280px,1fr);gap:15px;align-items:start}
+.speed-2ip-panel,.speed-router-panel{min-width:0}
+.speed-2ip-frame{display:flex;justify-content:center;align-items:start;min-height:570px;background:#121212;border:1px solid #373737;border-radius:6px;overflow:auto}
+.speed-2ip-frame iframe{width:100%;max-width:710px;min-width:350px;height:575px;border:0;display:block;background:#121212}
+.speed-2ip-panel>.small-muted{margin-top:13px;line-height:1.6}
+.router-latency{display:flex;justify-content:center;align-items:baseline;gap:10px;padding:22px 4px 2px}
+.router-latency strong{font-size:66px;font-weight:780;letter-spacing:-3px;color:#ffcf3e;font-variant-numeric:tabular-nums}
+.router-latency span{font-size:13px;color:#adadad}
+.router-ping-state{min-height:36px;text-align:center;color:#9fdab3;font-size:12px;margin-bottom:16px}
+.router-link{word-break:break-word}
+@media(max-width:1000px){.speed-new-layout{grid-template-columns:1fr}.adapter-top .select{max-width:150px}.adapter-top{font-size:0}}
+@media(max-width:680px){.speed-2ip-frame{min-height:570px}.speed-2ip-frame iframe{min-width:350px;height:575px}.topbar .adapter-top{margin-right:auto}.topbar .adapter-top .select{max-width:135px;min-width:110px}.topbar-right{margin-left:0!important;gap:6px!important}}

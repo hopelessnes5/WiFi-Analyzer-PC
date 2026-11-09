@@ -6,6 +6,7 @@ On Windows builds that deny WLAN API reads, callers fall back to netsh.
 """
 import ctypes as C
 import sys
+import uuid
 
 
 class GUID(C.Structure):
@@ -47,7 +48,45 @@ def channel_for_mhz(frequency):
     return None
 
 
-def read_bss():
+def list_interfaces():
+    """Windows WLAN interface GUID/description/state; [] elsewhere or on access denial."""
+    if sys.platform != 'win32':
+        return []
+    handle = C.c_void_p()
+    interfaces = C.c_void_p()
+    wlan = None
+    try:
+        wlan = C.WinDLL('wlanapi.dll')
+        wlan.WlanOpenHandle.argtypes = [C.c_uint32,C.c_void_p,C.POINTER(C.c_uint32),C.POINTER(C.c_void_p)]
+        wlan.WlanOpenHandle.restype = C.c_uint32
+        wlan.WlanEnumInterfaces.argtypes = [C.c_void_p,C.c_void_p,C.POINTER(C.c_void_p)]
+        wlan.WlanEnumInterfaces.restype = C.c_uint32
+        wlan.WlanFreeMemory.argtypes = [C.c_void_p]
+        wlan.WlanCloseHandle.argtypes = [C.c_void_p,C.c_void_p]
+        version = C.c_uint32()
+        if wlan.WlanOpenHandle(2,None,C.byref(version),C.byref(handle)) or wlan.WlanEnumInterfaces(handle,None,C.byref(interfaces)):
+            return []
+        if not interfaces.value:
+            return []
+        count = min(C.c_uint32.from_address(interfaces.value).value,32)
+        result = []
+        for i in range(count):
+            inf = WLAN_INTERFACE_INFO.from_address(interfaces.value+8+i*C.sizeof(WLAN_INTERFACE_INFO))
+            uid = str(uuid.UUID(bytes_le=C.string_at(C.byref(inf.InterfaceGuid),16)))
+            result.append({'id':uid,'description':inf.strInterfaceDescription,
+                           'name':inf.strInterfaceDescription,
+                           'state':'connected' if inf.isState == 1 else 'disconnected'})
+        return result
+    except (OSError,ValueError,AttributeError):
+        return []
+    finally:
+        try:
+            if wlan and interfaces.value: wlan.WlanFreeMemory(interfaces)
+            if wlan and handle.value: wlan.WlanCloseHandle(handle,None)
+        except (OSError,AttributeError): pass
+
+
+def read_bss(adapter_id=None):
     """List of AP dictionaries, or [] when unsupported/unavailable.
 
     Throws no exceptions. Function is inexpensive relative to an RF scan.
@@ -80,6 +119,9 @@ def read_bss():
         discovered = {}
         for i in range(count):
             iface = WLAN_INTERFACE_INFO.from_address(addr + item_offset + i * stride)
+            guid = str(uuid.UUID(bytes_le=C.string_at(C.byref(iface.InterfaceGuid),16)))
+            if adapter_id and guid.lower() != str(adapter_id).strip('{}').lower():
+                continue
             bss = C.c_void_p()
             try:
                 # dot11_BSS_type_any = 3; no SSID filter and no security filter.
@@ -103,7 +145,7 @@ def read_bss():
                     name = bytes(entry.dot11Ssid.ucSSID[:min(32,entry.dot11Ssid.uSSIDLength)]).decode('utf-8', 'replace').strip()
                     result = {'ssid': name or '(скрытая сеть)', 'bssid': bssid,
                               'dbm': float(entry.lRssi), 'frequency': freq,
-                              'channel': channel_for_mhz(freq), 'estimated': False}
+                              'channel': channel_for_mhz(freq), 'estimated': False, 'adapter_id': guid}
                     if bssid not in discovered or result['dbm'] > discovered[bssid]['dbm']:
                         discovered[bssid] = result
             finally:
