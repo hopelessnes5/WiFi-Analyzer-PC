@@ -1,0 +1,62 @@
+[
+  {
+    "id": "1478",
+    "url": "wss://server-1478.2ipcore.com:8002/ws",
+    "city": "Торонто, Канада",
+    "name": "just.hosting"
+  },
+  {
+    "id": "1176",
+    "url": "wss://server-1176.2ipcore.com:8002/ws",
+    "city": "Ауде Меер, Нидерланды",
+    "name": "Zomro"
+  },
+  {
+    "id": "1482",
+    "url": "wss://server-1482.2ipcore.com:8002/ws",
+    "city": "Гонконг, Гонконг",
+    "name": "just.hosting"
+  },
+  {
+    "id": "1480",
+    "url": "wss://server-1480.2ipcore.com:8002/ws",
+    "city": "Копенгаген, Дания",
+    "name": "just.hosting"
+  },
+  {
+    "id": "1479",
+    "url": "wss://server-1479.2ipcore.com:8002/ws",
+    "city": "Париж, Франция",
+    "name": "just.hosting"
+  },
+  {
+    "id": "780",
+    "url": "wss://server-780.2ipcore.com:8002/ws",
+    "city": "Секокус, США",
+    "name": "2ip.io"
+  },
+  {
+    "id": "1488",
+    "url": "wss://server-1488.2ipcore.com:8002/ws",
+    "city": "Сиэтл, США",
+    "name": "just.hosting"
+  },
+  {
+    "id": "1485",
+    "url": "wss://server-1485.2ipcore.com:8002/ws",
+    "city": "Стамбул, Турция",
+    "name": "just.hosting"
+  },
+  {
+    "id": "1487",
+    "url": "wss://server-1487.2ipcore.com:8002/ws",
+    "city": "Токио, Япония",
+    "name": "just.hosting"
+  },
+  {
+    "id": "1486",
+    "url": "wss://server-1486.2ipcore.com:8002/ws",
+    "city": "Чикаго, США",
+    "name": "just.hosting"
+  }
+]

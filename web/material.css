@@ -1,4 +1,4 @@
-/* WiFi Analyzer PC 1.4 — Material Design 3, compact desktop density.
+/* WiFi Analyzer PC 1.5 — Material Design 3, compact desktop density.
    Designed with UI/UX Pro Max (user-provided v2.15.0): dark tonal surfaces,
    4/8/12/16 px rhythm, consistent state layers, accessible navigation. */
 :root {
@@ -144,35 +144,9 @@ body {background:var(--bg);color:var(--text);font-size:13px;line-height:1.4;over
 .setting-row .select {max-width:215px}
 .privacy-caption,.information-card {padding:9px 11px;border-radius:12px;line-height:1.4}
 .app-footer {margin:12px 0 0;padding:6px 0 0;font-size:10px;border-color:#29313a}
-/* Speed: official 2ip iframe, visually adapted to dark theme with reversible CSS filter.
-   This does not override 2ip's DOM and does not read the site's measurements. */
-.speed-new-layout {display:grid;grid-template-columns:minmax(0,1.64fr) minmax(340px,.90fr);gap:10px;align-items:stretch}
-.speed-2ip-panel,.speed-router-panel {min-width:0;padding:11px 13px}
-.speed-2ip-panel>.panel-heading,.speed-router-panel>.panel-heading {min-height:32px}
-.speed-2ip-frame {display:block;position:relative;min-height:0;height:clamp(360px,55dvh,494px);
-  border-radius:12px;border:1px solid #39404b;background:#0d1119;overflow:hidden;isolation:isolate}
-.speed-2ip-frame iframe {display:block;position:absolute;top:0;left:0;width:113.636%;max-width:none;min-width:0;height:575px;
-  transform:scale(.88);transform-origin:top left;border:0;background:white;
-  filter:invert(1) hue-rotate(180deg);transition:filter .18s ease}
-body.widget-native .speed-2ip-frame iframe {filter:none}
-.speed-2ip-panel>p.small-muted {font-size:10.5px;line-height:1.35;margin:7px 0 0}
-.widget-theme-toggle {display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:5px 11px;
-  background:#373126;border:1px solid #60553b;border-radius:99px;color:#ffe2ab;
-  font-size:11px;font-weight:620;white-space:nowrap;cursor:pointer}
-.widget-theme-toggle:hover {background:#4d412c}
-.widget-theme-toggle svg {width:15px;height:15px}
-body.widget-native .widget-theme-toggle {background:#2b3340;border-color:#455061;color:#d2dce9}
-.router-latency {display:flex;justify-content:flex-start;align-items:baseline;gap:10px;padding:8px 0 0}
-.router-latency strong {font-size:clamp(37px,3.3vw,54px);letter-spacing:-1.5px;line-height:1.1}
-.router-latency span {font-size:12px;color:#b1c0cd}
-.router-ping-state {text-align:left;min-height:0;font-size:11px;margin:0 0 8px;color:#94e2b3}
-.speed-router-panel .detail-pair {padding:10px 0}
-.ping-tip {margin-top:8px!important}
-.speed-2ip-panel .panel-heading .widget-theme-toggle {flex:0 0 auto}
 /* Layout standards and feedback */
 *:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
 button,[data-page] {cursor:pointer}
-:where(.nav-item,.mobile-nav-item,.button,.widget-theme-toggle):active {transform:scale(.98)}
 .notice,.demo-banner {margin:0 0 9px;padding:9px 12px}
 .modal {background:#242a35;border:1px solid #536070;border-radius:23px}
 .modal-backdrop {z-index:100}
@@ -226,8 +200,6 @@ button,[data-page] {cursor:pointer}
   .speed-new-layout,.two-columns,.settings-grid {grid-template-columns:1fr}
   .settings-grid .panel:last-child {grid-column:auto}
   .speed-router-panel {order:-1}
-  .speed-2ip-frame {height:480px}
-  .speed-2ip-frame iframe {height:570px}
   .channel-svg-wrap {height:clamp(260px,42dvh,360px);min-height:260px}
   .signal-svg-wrap {height:300px;min-height:230px}
   .mobile-bottom-nav {position:fixed;bottom:0;left:0;right:0;height:70px;padding:5px 6px max(5px,env(safe-area-inset-bottom));
@@ -250,10 +222,6 @@ button,[data-page] {cursor:pointer}
   .panel {padding:11px 10px}
   .panel-heading h2 {font-size:12px}
   .speed-2ip-panel,.speed-router-panel {padding:10px 8px}
-  .speed-2ip-frame {height:470px}
-  .speed-2ip-frame iframe {width:120%;height:565px;transform:scale(.83333)}
-  .speed-2ip-panel>p.small-muted {font-size:10px}
-  .widget-theme-toggle {font-size:10px;padding:5px 8px}
   .metric-grid {gap:6px}
   .metric-card {min-height:84px;padding:9px}
   .channel-svg-wrap {height:300px;min-height:240px}

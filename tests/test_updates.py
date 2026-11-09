@@ -111,11 +111,14 @@ class TestRouterVendor(unittest.TestCase):
         self.assertTrue(result['ok'])
 
 class TestOfficialSpeed(unittest.TestCase):
-    def test_widget_and_no_cloudflare(self):
+    def test_native_speed_and_no_cloudflare(self):
         html=(ROOT/'web/index.html').read_text('utf-8')
         js=(ROOT/'web/app.js').read_text('utf-8')
         server=(ROOT/'app.py').read_text('utf-8')
-        self.assertIn('https://2ip.io/ru/speed-widget/',html)
+        self.assertNotIn('<iframe',html)
+        self.assertIn('speed-native-panel',html)
+        self.assertIn('check2ipServer',js)
+        self.assertIn('/2ip-servers.json',server)
         self.assertIn('/api/router/ping',server)
         self.assertNotIn('speed.cloudflare.com',server+js+html)
         self.assertNotIn('/api/speed/run',server+js+html)

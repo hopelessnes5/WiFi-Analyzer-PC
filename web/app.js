@@ -45,7 +45,7 @@ const state = {
   adapters: [], routerPing: null, pingBusy:false, demo: storageGet('sessionStorage','wifi-demo') === '1' || new URLSearchParams(location.search).has('demo'),
   settings: {aliases:{}, refresh_seconds:4, min_signal:-100, hidden:true, adapter_id:null},
   history: {}, selectedAP: '', scanBusy:false, liveBusy:false, lastScanStamp:null, busy:{}, intervalId:null, liveTimer:null, toastId:null,
-  search:'', networkBand:'all', networkSort:'signal'
+  search:'', networkBand:'all', networkSort:'signal', speedServers:[], wsChecking:false
 };
 
 async function api(path, opts={}) {
@@ -280,6 +280,7 @@ function renderDiagnostics(){
 function renderSpeed(){
   const info=state.snapshot?.info||{}, p=state.routerPing;
   $('router-ping-value').textContent=p?.ms != null ? fmt(p.ms) : '—';
+  $('router-ping-button').disabled=state.pingBusy;
   $('router-ping-state').textContent=state.pingBusy?'Измерение…':p?.ok ? (p.ms==null?p.detail:`Ответ получен · ${timeOnly(p.timestamp)}`):p?.detail||'Ожидание измерения';
   const gw=p?.ip||info.gateway||'—';
   const rows=[['Шлюз',gw],['Адаптер',info.interface||'—'],['Производитель роутера (OUI)',info.router_vendor||'Не определён'],['Источник производителя',info.vendor_source||'—'],['BSSID точки доступа',info.connected?.bssid||'—']];
@@ -384,14 +385,14 @@ function renderAll(){
 }
 function changePage(page){
   if(!PAGES[page])return;
-  state.page=page;document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id==='view-'+page));
+  state.page=page;document.body.dataset.activePage=page;document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id==='view-'+page));
   document.querySelectorAll('.nav-item,.mobile-nav-item[data-page]').forEach(el=>{const selected=el.dataset.page===page;el.classList.toggle('active',selected);el.setAttribute('aria-current',selected?'page':'false');});
   $('breadcrumb-current').textContent=PAGES[page];$('sidebar').classList.remove('open');document.body.classList.remove('drawer-open');
   document.title=`${PAGES[page]} — WiFi Analyzer PC`;
   $('view-'+page)?.setAttribute('data-active','1');
   if(page==='signal') renderSignalSelect();
   if(page==='settings') {fillSettingsForm();loadAdapters();}
-  if(page==='speed') measureRouterPing();
+  if(page==='speed') { measureRouterPing(); if(!state.speedServers.length)load2ipServers(); }
   if(location.hash!=='#'+page) history.replaceState(null,'','#'+page);
   renderAll();window.scrollTo({top:0,behavior:'instant'});
 }
@@ -569,13 +570,44 @@ function switchSpeedTab(tab){
     btn.setAttribute('aria-pressed',String(selected));
   });
 }
-function setWidgetTheme(useDark){
-  document.body.classList.toggle('widget-native',!useDark);
-  const btn=$('widget-theme-toggle');
-  if(btn)btn.setAttribute('aria-pressed',String(useDark));
-  const label=$('widget-theme-label');
-  if(label)label.textContent=useDark?'Тёмный вид':'Оригинал';
-  storageSet('localStorage','wifi-widget-dark',useDark?'1':'0');
+async function load2ipServers(){
+  const select=$('speed-server-select');if(!select)return;
+  try {
+    const response=await fetch('/2ip-servers.json',{cache:'force-cache'});
+    if(!response.ok)throw Error(`HTTP ${response.status}`);
+    const platforms=await response.json();
+    state.speedServers=platforms.filter(s=>typeof s.url==='string'&&/^wss:\/\/[a-z0-9.-]+:\d{3,5}\/ws$/i.test(s.url));
+    select.innerHTML=state.speedServers.map(s=>`<option value="${esc(s.id)}">${esc(s.city)} · ${esc(s.name)}</option>`).join('');
+    if(!state.speedServers.length)throw Error('Нет поддерживаемых площадок');
+    select.value=storageGet('localStorage','wifi-speed-server') || state.speedServers[0].id;
+    if(!select.value)select.value=state.speedServers[0].id;
+  }catch(e){select.innerHTML='<option value="">Нет доступных площадок</option>'; $('speed-connect-label').textContent='Не удалось загрузить площадки 2ip.io';}
+}
+function check2ipServer(){
+  if(state.wsChecking)return;
+  const s=state.speedServers.find(s=>s.id===$('speed-server-select')?.value);
+  if(!s){toast('Выберите сервер 2ip.io',true);return;}
+  state.wsChecking=true;
+  const btn=$('speed-check-server'),status=$('speed-status-chip'),label=$('speed-connect-label'),num=$('speed-connect-ms');
+  btn.disabled=true;btn.textContent='Подключение…';status.textContent='Проверка';status.classList.remove('speed-error','speed-ok');
+  label.textContent='Проверяем установку WebSocket-соединения…';num.textContent='—';
+  const start=performance.now();let ws=null, finished=false;
+  let timeout;
+  const done=(ok,message,ms)=>{
+    if(finished)return;finished=true;clearTimeout(timeout);
+    try{ws?.close(1000,'close');}catch{}
+    state.wsChecking=false;btn.disabled=false;btn.innerHTML=`${icon('activity')} Проверить сервер`;
+    status.textContent=ok?'Доступен':'Недоступен';status.classList.toggle('speed-ok',ok);status.classList.toggle('speed-error',!ok);
+    label.textContent=message;num.textContent=ms!=null ? `${Math.round(ms)} мс (открытие WSS)`:'—';
+  };
+  try{
+    if(!/^wss:\/\/[a-z0-9.-]+:\d{3,5}\/ws$/i.test(s.url))throw Error('Неверный адрес сервера');
+    ws=new WebSocket(s.url);ws.binaryType='arraybuffer';
+    timeout=setTimeout(()=>done(false,'Тайм-аут соединения (7 секунд)'),7000);
+    ws.onopen=()=>done(true,'Соединение WebSocket установлено. Это НЕ ping и НЕ тест скорости.',performance.now()-start);
+    ws.onerror=()=>done(false,'Сервер недоступен, или соединение блокирует сеть/браузер');
+    ws.onclose=()=>{if(!finished)done(false,'Сервер закрыл соединение');};
+  }catch(e){done(false,'Ошибка подключения: '+e.message);}
 }
 function bindEvents(){
   document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
@@ -586,7 +618,7 @@ function bindEvents(){
     const band=ev.target.closest('[data-band]');if(band){state.band=band.dataset.band;renderChannels();return;}
     const el=ev.target.closest('[data-action]');if(!el)return;
     const action=el.dataset.action;
-    if(action==='widget-theme')return setWidgetTheme(document.body.classList.contains('widget-native'));
+    if(action==='speed-check')return check2ipServer();
     if(action==='scan')return forceScan();
     if(action==='toggle-menu'){const on=$('sidebar').classList.toggle('open');document.body.classList.toggle('drawer-open',on);return;}
     if(action==='notice-close')return notice('');
@@ -617,12 +649,13 @@ function bindEvents(){
   $('network-sort').addEventListener('change',e=>{state.networkSort=e.target.value;renderNetworks();});
   $('signal-ap').addEventListener('change',e=>{state.selectedAP=e.target.value;renderSignal();});
   $('adapter-select').addEventListener('change',e=>setAdapter(e.target.value));
+  $('speed-server-select').addEventListener('change',e=>storageSet('localStorage','wifi-speed-server',e.target.value));
   $('alias-modal').addEventListener('click',e=>{if(e.target.id==='alias-modal')$('alias-modal').classList.add('hidden');});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('alias-modal').classList.add('hidden');$('sidebar').classList.remove('open');document.body.classList.remove('drawer-open');}});
 }
 async function main(){
   bindEvents();
-  setWidgetTheme(storageGet('localStorage','wifi-widget-dark')!=='0');
+
   switchSpeedTab('internet');
   const requested=decodeURIComponent(location.hash.replace(/^#/,''));
   if(PAGES[requested])changePage(requested);

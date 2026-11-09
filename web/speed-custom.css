@@ -1,0 +1,63 @@
+/* WiFi Analyzer PC v1.5 — native speed UI, no embedded third-party webpage. */
+#view-speed {--speed-card:#252b35;--speed-outline:#434c5a;--speed-accent:#f5d48a}
+#view-speed .speed-heading {margin-bottom:10px}
+#view-speed .speed-new-layout {grid-template-columns:minmax(0,1.6fr) minmax(310px,.9fr);align-items:start;gap:12px}
+#view-speed .speed-native-panel, #view-speed .speed-router-panel{min-width:0;padding:0;border:1px solid var(--speed-outline);overflow:hidden;border-radius:20px}
+.speed-section-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid #394452;min-height:60px}
+.speed-provider{display:flex;align-items:center;gap:11px;min-width:0}
+.speed-provider>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.speed-provider strong{font-size:13px;font-weight:670;line-height:1.2;color:#f5f1ea}
+.speed-provider small{color:#b8c3d1;font-size:11px;line-height:1.35}
+.speed-provider-mark,.router-provider-mark{height:36px;min-width:36px;border-radius:12px;background:#2f414a;color:#8bdfe6;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;letter-spacing:-1px}
+.speed-provider-mark span{font-size:12px;letter-spacing:-.5px}
+.router-provider-mark{background:#47402e;color:#f3d488}
+.router-provider-mark svg{width:21px;height:21px}
+.speed-status-chip{border:1px solid #59606a;border-radius:99px;padding:5px 10px;color:#c7d0d9;font-size:10px;font-weight:700;white-space:nowrap}
+.speed-status-chip.speed-ok{color:#b2e8c3;background:#243f33;border-color:#456b57}
+.speed-status-chip.speed-error{color:#f1b9b7;background:#482b31;border-color:#774955}
+.speed-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#3c4552;border-bottom:1px solid #394452}
+.speed-stat{background:#222933;min-width:0;padding:15px 16px 14px}
+.speed-stat-label{display:flex;align-items:center;gap:6px;color:#b8c4d3;font-size:11px;white-space:nowrap}
+.speed-stat-label svg{width:15px;height:15px;color:#f3d488}
+.speed-stat-value{font-weight:720;font-size:34px;line-height:1.2;letter-spacing:-1.4px;color:#f5efe4;margin:9px 0 2px;font-variant-numeric:tabular-nums}
+.speed-stat-unit{font-size:10px;color:#9eacbe}
+.speed-activity{padding:13px 16px 5px}
+.speed-activity-label{display:flex;justify-content:space-between;align-items:baseline;gap:10px;color:#bfcbd8;font-size:11px;line-height:1.45}
+#speed-connect-ms{white-space:nowrap;color:#f5d48a;font-variant-numeric:tabular-nums}
+.speed-controls{padding:12px 16px 8px}
+.speed-controls>label{display:block;font-size:11px;color:#a9bacd;margin-bottom:7px}
+.speed-controls-row{display:flex;gap:8px;align-items:center;min-width:0}
+.speed-controls-row .select{flex:1;min-width:0;max-width:none;width:100%;height:39px;border-radius:12px;font-size:12px}
+.speed-controls-row .button{min-height:39px;flex:0 0 auto;white-space:nowrap;padding:6px 13px;border-radius:13px;font-size:11.5px}
+.speed-controls-row .button svg{width:16px;height:16px}
+.speed-inline-info{background:#323a46;color:#c6d1df;display:flex;gap:9px;align-items:flex-start;padding:10px 12px;margin:8px 16px 12px;border:1px solid #4d5869;border-radius:12px}
+.speed-inline-info>span{color:#f3d488;flex:0 0 auto}
+.speed-inline-info svg{width:16px;height:16px}
+.speed-inline-info p{font-size:11px;line-height:1.5;margin:0;overflow-wrap:anywhere}
+.speed-inline-info code{color:#ffdc95;font-size:10.5px}
+.speed-provider-footer{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 16px;border-top:1px solid #394452;font-size:10px;color:#a4b2c4}
+.speed-provider-footer a{color:#f5d48a;white-space:nowrap;display:flex;gap:4px;align-items:center;font-weight:650}
+.speed-provider-footer a svg{width:12px;height:12px}
+#view-speed .speed-router-panel .router-latency{padding:21px 16px 0;display:flex;align-items:baseline;gap:7px}
+#view-speed .router-latency strong{font-size:45px;line-height:1.05}
+#view-speed .router-latency>span:not(.speed-ping-type){color:#c7d1de;font-size:12px}
+.speed-ping-type{padding:3px 7px;border-radius:50px;background:#393e4a;color:#b9c6d5;font-size:10px}
+#view-speed .router-ping-state{padding:4px 16px 11px;font-size:11px;min-height:26px;margin:0;color:#a4e7b9}
+.speed-router-details{border-top:1px solid #394452;margin:0 16px}
+#view-speed .speed-router-details .detail-pair{padding:9px 0;font-size:11px;align-items:baseline}
+.speed-router-tip{display:flex;gap:8px;padding:12px 16px;line-height:1.5;color:#a4b4c7;font-size:10.5px;border-top:1px solid #394452}
+.speed-router-tip svg{width:15px;height:15px;flex:0 0 auto;color:#f3d488}
+@media(max-width:1250px){#view-speed .speed-new-layout{grid-template-columns:minmax(0,1.35fr) minmax(295px,.9fr)}}
+@media(max-width:980px){#view-speed .speed-new-layout{grid-template-columns:1fr 1fr}.speed-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.speed-stat{padding:12px 9px}.speed-stat-value{font-size:27px}.speed-stat-label{font-size:10px}.speed-controls-row{flex-wrap:wrap}.speed-controls-row .button{width:100%;justify-content:center}}
+@media(max-width:800px){#view-speed .speed-new-layout{display:block}.speed-stat{padding:12px 10px}.speed-section-bar{padding:10px 12px}.speed-controls{padding:11px 12px 8px}.speed-inline-info{margin:8px 12px 12px}.speed-provider-footer{padding:10px 12px}#view-speed .speed-router-panel{order:initial}}
+@media(max-width:480px){.speed-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.speed-stat-value{font-size:28px}.speed-stat-label{font-size:9px;white-space:normal}.speed-provider strong{font-size:12px}.speed-provider small{font-size:10px}.speed-controls-row{flex-direction:column;align-items:stretch}.speed-controls-row .button{width:100%}.speed-provider-footer{flex-wrap:wrap}}
+
+.speed-inline-info{display:block;padding:0}
+.speed-inline-info summary{cursor:pointer;display:flex;align-items:center;gap:7px;padding:10px 12px;font-size:11px;line-height:1.4;font-weight:630;color:#dfc58a;list-style:none}
+.speed-inline-info summary::-webkit-details-marker{display:none}
+.speed-inline-info summary svg{width:16px;height:16px}
+.speed-inline-info summary:after{content:'+';margin-left:auto;font-size:16px}
+.speed-inline-info[open] summary:after{content:'−'}
+.speed-inline-info p{padding:0 12px 11px;margin:0;font-weight:400}
+
+@media(max-width:800px){body[data-active-page="speed"] .telemetry{display:none}}

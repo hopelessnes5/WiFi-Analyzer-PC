@@ -31,7 +31,7 @@ WEB = ROOT / 'web'
 DATA = ROOT / 'data'
 DATA.mkdir(exist_ok=True)
 LOCK = threading.Lock()
-APP_VERSION = '1.4.0'
+APP_VERSION = '1.5.0'
 PLATFORM = 'windows' if sys.platform.startswith('win') else 'macos' if sys.platform == 'darwin' else 'linux'
 MAC_RE = re.compile(r'(?i)\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b')
 IP_RE = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b')
@@ -706,7 +706,7 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
-    server_version = 'WiFiAnalyzerPC/1.4'
+    server_version = 'WiFiAnalyzerPC/1.5'
     def log_message(self, fmt, *args):
         if not (self.path.startswith('/api/snapshot') or self.path.startswith('/api/live')):
             print('[HTTP]', fmt % args)
@@ -718,7 +718,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
-        self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-src https://2ip.io; base-uri 'none'; form-action 'none'")
+        self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' wss://*.2ipcore.com:*; base-uri 'none'; form-action 'none'")
         self.end_headers()
         self.wfile.write(body)
 
@@ -733,11 +733,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/devices': return self.send(200, scan_devices())
             if path == '/api/settings': return self.send(200, read_json(DATA / 'settings.json', {'aliases': {}, 'refresh_seconds': 4, 'min_signal': -100, 'hidden': True, 'adapter_id': None}))
             if path == '/api/health': return self.send(200, {'ok': True, 'platform': PLATFORM, 'version': APP_VERSION})
-            files = {'/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css', '/original.css': 'original.css', '/material.css': 'material.css'}
+            files = {'/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css', '/original.css': 'original.css', '/material.css': 'material.css', '/speed-custom.css': 'speed-custom.css', '/2ip-servers.json': '2ip-servers.json'}
             if path in files:
                 filename = WEB / files[path]
                 if not filename.is_file(): return self.send(404, {'error': 'Файл не найден'})
-                content_type = ('text/html' if filename.suffix == '.html' else 'text/javascript' if filename.suffix == '.js' else 'text/css') + '; charset=utf-8'
+                content_type = ('text/html' if filename.suffix == '.html' else 'text/javascript' if filename.suffix == '.js' else 'application/json' if filename.suffix == '.json' else 'text/css') + '; charset=utf-8'
                 return self.send(200, filename.read_bytes(), content_type)
             return self.send(404, {'error': 'Неизвестный маршрут'})
         except Exception as exc:

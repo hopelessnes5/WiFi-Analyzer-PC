@@ -9,7 +9,7 @@
 <title>WiFi Analyzer PC — Мониторинг Wi-Fi</title>
 <link href="/styles.css" rel="stylesheet"/>
 <link href="/original.css" rel="stylesheet"/>
-<link href="/material.css" rel="stylesheet"/>
+<link href="/material.css" rel="stylesheet"/><link href="/speed-custom.css" rel="stylesheet"/>
 <script defer="" src="/app.js"></script>
 </head>
 <body>
@@ -18,7 +18,7 @@
 <aside class="sidebar" id="sidebar">
 <div class="brand">
 <div class="brand-icon"><span class="brand-mark" data-icon="wifi"></span></div>
-<div><div class="brand-name">WiFi<span>Analyzer</span></div><div class="brand-version">MATERIAL <span>1.4</span></div></div>
+<div><div class="brand-name">WiFi<span>Analyzer</span></div><div class="brand-version">MATERIAL <span>1.5</span></div></div>
 </div>
 <div class="nav-label">РАБОЧАЯ ОБЛАСТЬ</div>
 <nav aria-label="Основное меню" class="navigation">
@@ -102,21 +102,28 @@
 </div>
 </section>
 <section class="view" data-speed-active="internet" id="view-speed">
-<div class="page-heading"><div><div class="overline">ИЗМЕРЕНИЕ СОЕДИНЕНИЯ</div><h1>Тест скорости<span class="heading-accent">.</span></h1><p>Официальный тест 2ip.io и отдельная задержка до локального маршрутизатора.</p></div><a class="button button-secondary" href="https://2ip.io/ru/speed/" rel="noopener noreferrer" target="_blank"><span data-icon="external"></span> Открыть на 2ip.io</a></div>
-<div aria-label="Разделы проверки соединения" class="speed-mobile-tabs" role="group"><button aria-controls="speed-2ip-widget" aria-pressed="true" class="active" data-speed-tab="internet" type="button">Интернет · 2ip.io</button><button aria-controls="speed-router-details" aria-pressed="false" data-speed-tab="router" type="button">Роутер · пинг</button></div><div class="speed-new-layout">
-<div class="panel speed-2ip-panel">
-<div class="panel-heading"><div><div class="eyebrow">ИНТЕРНЕТ</div><h2>2ip.io · Тест скорости</h2></div><button aria-pressed="true" class="widget-theme-toggle" data-action="widget-theme" id="widget-theme-toggle" title="Визуальная адаптация стороннего виджета" type="button"><span data-icon="settings"></span><span id="widget-theme-label">Тёмный вид</span></button></div>
-<div class="speed-2ip-frame"><iframe allow="fullscreen" id="speed-2ip-widget" loading="lazy" referrerpolicy="no-referrer" src="https://2ip.io/ru/speed-widget/" title="Официальный тест скорости 2ip.io"></iframe></div>
-<p class="small-muted">Тест выполняет 2ip.io. Тёмный вид — только визуальный фильтр: оформление стороннего сайта напрямую изменить нельзя. Результаты остаются внутри виджета.</p>
-</div>
-<div class="panel speed-router-panel">
-<div class="panel-heading"><div><div class="eyebrow">ЛОКАЛЬНАЯ СЕТЬ</div><h2>Пинг до роутера</h2></div><button class="button button-secondary button-sm" data-action="ping-router" id="router-ping-button"><span data-icon="refresh"></span> Проверить</button></div>
-<div class="router-latency"><strong id="router-ping-value">—</strong><span>мс · ICMP</span></div>
-<div class="router-ping-state" id="router-ping-state">Ожидание измерения</div>
-<div class="divider-soft"></div>
-<div id="speed-router-details"></div>
-<p class="small-muted ping-tip">Пинг выполняется с ПК до IPv4-шлюза выбранного адаптера; блокировка ICMP не означает сбой сети.</p>
-</div>
+<div class="page-heading speed-heading"><div><h1>Скорость и задержка</h1></div><a class="button button-secondary button-sm" href="https://2ip.io/ru/speed/" rel="noopener noreferrer" target="_blank">2ip.io <span data-icon="external"></span></a></div>
+<div aria-label="Разделы диагностики" class="speed-mobile-tabs" role="group"><button aria-controls="speed-native-panel" aria-pressed="true" class="active" data-speed-tab="internet" type="button">Интернет</button><button aria-controls="speed-router-panel" aria-pressed="false" data-speed-tab="router" type="button">Роутер</button></div>
+<div class="speed-new-layout">
+<section class="panel speed-native-panel speed-2ip-panel" id="speed-native-panel" aria-label="Серверы 2ip.io">
+  <div class="speed-section-bar"><div class="speed-provider"><span class="speed-provider-mark">2<span>ip</span></span><div><strong>Тест интернет-соединения</strong><small>Серверы 2ip.io · собственный интерфейс</small></div></div><span class="speed-status-chip" id="speed-status-chip">Ожидание</span></div>
+  <div class="speed-stats" aria-live="polite">
+    <div class="speed-stat"><div class="speed-stat-label"><span data-icon="download"></span> Скачивание</div><div class="speed-stat-value" id="speed-down">—</div><div class="speed-stat-unit">Мбит/с</div></div>
+    <div class="speed-stat"><div class="speed-stat-label"><span data-icon="upload"></span> Отдача</div><div class="speed-stat-value" id="speed-up">—</div><div class="speed-stat-unit">Мбит/с</div></div>
+    <div class="speed-stat"><div class="speed-stat-label"><span data-icon="activity"></span> Ping до сервера</div><div class="speed-stat-value" id="speed-server-ping">—</div><div class="speed-stat-unit">мс</div></div>
+  </div>
+  <div class="speed-activity" aria-live="polite"><div class="speed-activity-label"><span id="speed-connect-label">Протокол измерения скорости не загружен</span><span id="speed-connect-ms">—</span></div></div>
+  <div class="speed-controls"><label for="speed-server-select">Сервер 2ip.io</label><div class="speed-controls-row"><select class="select" id="speed-server-select" aria-label="Сервер 2ip.io"><option value="">Загрузка списка…</option></select><button class="button button-primary" id="speed-check-server" data-action="speed-check" type="button"><span data-icon="activity"></span> Проверить сервер</button></div></div>
+  <details class="speed-inline-info" id="speed-api-note"><summary><span data-icon="info"></span> Почему нет измерений Мбит/с?</summary><p>В копии сайта нет скрипта <code>speed-2025.min.js</code>, который задаёт сообщения WebSocket для измерения скорости. Здесь можно проверить доступность сервера. Значения Мбит/с появятся только после реализации проверенного протокола; фиктивные результаты не выводятся.</p></details>
+  <div class="speed-provider-footer"><span>Источник серверов: сохранённая страница 2ip.io</span><a href="https://2ip.io/ru/speed/" target="_blank" rel="noopener noreferrer">Полный тест на 2ip.io <span data-icon="external"></span></a></div>
+</section>
+<section class="panel speed-router-panel" id="speed-router-panel" aria-label="Маршрутизатор">
+  <div class="speed-section-bar"><div class="speed-provider"><span class="router-provider-mark" data-icon="router"></span><div><strong>Локальная сеть</strong><small>Задержка до Wi‑Fi-роутера</small></div></div><button class="button button-secondary button-sm" data-action="ping-router" id="router-ping-button" type="button"><span data-icon="refresh"></span> Проверить</button></div>
+  <div class="router-latency"><strong id="router-ping-value">—</strong><span>мс</span><span class="speed-ping-type">ICMP</span></div>
+  <div class="router-ping-state" id="router-ping-state" aria-live="polite">Ожидание измерения</div>
+  <div class="speed-router-details" id="speed-router-details"></div>
+  <div class="speed-router-tip"><span data-icon="info"></span> ICMP-пинг с ПК до IPv4-шлюза выбранного адаптера. Отсутствие ответа не всегда означает отсутствие связи.</div>
+</section>
 </div>
 </section>
 <section class="view" id="view-settings">
@@ -141,7 +148,7 @@
 <div class="panel-heading"><div><div class="eyebrow">РЕЖИМ РАБОТЫ</div><h2>Источник данных</h2></div></div>
 <div class="setting-row"><div><h3>Демонстрационные данные</h3><p>Пример интерфейса без доступа к Wi-Fi. Все показатели помечены как тестовые.</p></div><button class="button button-secondary" data-action="demo-toggle" id="demo-button">Включить демо</button></div>
 <div class="divider-soft"></div>
-<div class="privacy-caption"><span data-icon="lock"></span> Результаты сканирования не отправляются разработчику. Веб-сервер доступен только по адресу 127.0.0.1. Тест скорости обращается к внешнему серверу по запросу пользователя.</div>
+<div class="privacy-caption"><span data-icon="lock"></span> Результаты сканирования не отправляются разработчику. Веб-сервер доступен только по адресу 127.0.0.1. Проверка доступности сервера 2ip.io выполняется только по запросу пользователя.</div>
 </div>
 </div>
 </section>
