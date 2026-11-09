@@ -124,13 +124,13 @@ function renderOverviewChart(){
   if(!chs.length){$('overview-chart').innerHTML=empty('Нет сетей','В выбранном диапазоне отсутствуют данные.');return;}
   const max=Math.max(1,...chs.map(ch=>ns.filter(n=>n.channel===ch).length));
   const w=650,h=180, left=25, right=10, top=15,bottom=26,plotW=w-left-right,plotH=h-top-bottom;
-  const grid=[0,.5,1].map(v=>`<line x1="${left}" y1="${top+v*plotH}" x2="${w-right}" y2="${top+v*plotH}" stroke="#2c3650" stroke-dasharray="4 6"/>`).join('');
+  const grid=[0,.5,1].map(v=>`<line x1="${left}" y1="${top+v*plotH}" x2="${w-right}" y2="${top+v*plotH}" stroke="#324050" stroke-dasharray="4 6"/>`).join('');
   const bars=chs.map((ch,i)=>{
     const count=ns.filter(n=>n.channel===ch).length;
     const x=left+(i+.15)*(plotW/chs.length), bw=plotW/chs.length*.7, bh=count?Math.max(7,count/max*(plotH-14)):2;
     return `<rect x="${x}" y="${top+plotH-bh}" width="${bw}" height="${bh}" rx="3" fill="${count?'url(#mini-grad)':'#2a3650'}" opacity="${count?1:.45}"><title>Канал ${ch}: ${count} сетей</title></rect><text x="${x+bw/2}" y="${h-7}" text-anchor="middle" fill="#8b9cb3" font-size="11">${ch}</text>`;
   }).join('');
-  $('overview-chart').innerHTML=`<svg class="chart-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Число сетей по каналам"><defs><linearGradient id="mini-grad" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#36d8d1"/><stop offset="1" stop-color="#28778e"/></linearGradient></defs>${grid}${bars}</svg>`;
+  $('overview-chart').innerHTML=`<svg class="chart-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Число сетей по каналам"><defs><linearGradient id="mini-grad" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffd96b"/><stop offset="1" stop-color="#a67d2e"/></linearGradient></defs>${grid}${bars}</svg>`;
 }
 function renderOverviewBest(){
   const band=connected()?.band||'2.4 GHz', scores=bestFor(band), best=scores[0];
@@ -163,8 +163,8 @@ function renderChannelSvg(){
   const w=1020,h=490,top=32,bottom=45,left=56,right=17,ww=w-left-right,hh=h-top-bottom;
   const axis=channelAxis(state.band,ns), xf=(f)=>left+(f-axis.min)/(axis.max-axis.min)*ww, yf=(dbm)=>top+Math.min(1,Math.max(0,(-dbm-20)/90))*hh;
   const levels=[-30,-40,-50,-60,-70,-80,-90,-100];
-  const grid=levels.map(v=>`<line x1="${left}" y1="${yf(v)}" x2="${w-right}" y2="${yf(v)}" stroke="#434343" stroke-opacity=".9"/><text x="${left-11}" y="${yf(v)+4}" fill="#a9a9a9" font-size="12" text-anchor="end">${v}</text>`).join('');
-  const ticks=axis.ticks.map(ch=>{const x=xf(state.band==='6 GHz'?5950+ch*5:ch<=14?2407+ch*5:5000+ch*5);return `<line x1="${x}" y1="${top}" x2="${x}" y2="${h-bottom}" stroke="#343434"/><text x="${x}" y="${h-14}" fill="#b4b4b4" font-size="12" text-anchor="middle">${ch}</text>`;}).join('');
+  const grid=levels.map(v=>`<line x1="${left}" y1="${yf(v)}" x2="${w-right}" y2="${yf(v)}" stroke="#324050" stroke-opacity=".85"/><text x="${left-11}" y="${yf(v)+4}" fill="#a9bacd" font-size="12" text-anchor="end">${v}</text>`).join('');
+  const ticks=axis.ticks.map(ch=>{const x=xf(state.band==='6 GHz'?5950+ch*5:ch<=14?2407+ch*5:5000+ch*5);return `<line x1="${x}" y1="${top}" x2="${x}" y2="${h-bottom}" stroke="#2c3a49"/><text x="${x}" y="${h-14}" fill="#a9bacd" font-size="12" text-anchor="middle">${ch}</text>`;}).join('');
   const shapes=ns.slice().sort((a,b)=>(a.dbm??-110)-(b.dbm??-110)).map(n=>{
     const center=xf(n.frequency||(state.band==='6 GHz'?5950+n.channel*5:n.channel<=14?2407+n.channel*5:5000+n.channel*5));
     const half=Math.max(11,((n.width|| (state.band==='2.4 GHz'?20:20)) / (axis.max-axis.min))*ww*.45);
@@ -172,7 +172,7 @@ function renderChannelSvg(){
     const path=`M${(center-half*1.3).toFixed(2)},${baseline} C${(center-half).toFixed(2)},${(val+25).toFixed(1)} ${(center-half*.68).toFixed(2)},${val.toFixed(1)} ${center.toFixed(2)},${val.toFixed(1)} C${(center+half*.68).toFixed(2)},${val.toFixed(1)} ${(center+half).toFixed(2)},${(val+25).toFixed(1)} ${(center+half*1.3).toFixed(2)},${baseline} Z`;
     return `<g data-bssid="${esc(n.bssid)}"><path d="${path}" stroke="${c}" stroke-width="${n.connected?2.7:1.9}" fill="${c}" fill-opacity="${opacity}"/><text x="${center.toFixed(1)}" y="${(val-8).toFixed(1)}" fill="${c}" font-size="11" text-anchor="middle" font-weight="600">${esc(alias(n.ssid).slice(0,20))}</text><title>${esc(alias(n.ssid))} | ${fmt(n.dbm)} dBm | канал ${n.channel}</title></g>`;
   }).join('');
-  const chartHtml=ns.length?`<svg class="chart-svg" data-band="${esc(state.band)}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Кривые сигнала точек доступа для ${esc(state.band)}">${grid}${ticks}${shapes}<text x="${w-18}" y="${h-13}" fill="#a9a9a9" text-anchor="end" font-size="10">КАНАЛ</text></svg>`:empty('Нет сетей в диапазоне '+state.band,'Попробуйте другой диапазон или выполните сканирование.','chart');
+  const chartHtml=ns.length?`<svg class="chart-svg" data-band="${esc(state.band)}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Кривые сигнала точек доступа для ${esc(state.band)}">${grid}${ticks}${shapes}<text x="${w-18}" y="${h-13}" fill="#a9bacd" text-anchor="end" font-size="10">КАНАЛ</text></svg>`:empty('Нет сетей в диапазоне '+state.band,'Попробуйте другой диапазон или выполните сканирование.','chart');
   const host=$('channel-chart'), old=host.querySelector('svg'), template=document.createElement('div');
   template.innerHTML=chartHtml; const next=template.querySelector('svg');
   const oldGroups=old?[...old.querySelectorAll('g[data-bssid]')]:[], nextGroups=next?[...next.querySelectorAll('g[data-bssid]')]:[];
@@ -200,7 +200,8 @@ function renderChannelBest(){
   $('channel-density').innerHTML=vals.map(([ch,count])=>`<div class="density-row"><span>Канал ${ch}</span><div class="density-bar"><span style="width:${count/max*100}%"></span></div><strong>${count}</strong></div>`).join('');
 }
 function renderChannels(){
-  document.querySelectorAll('[data-band]').forEach(el=>el.classList.toggle('active',el.dataset.band===state.band));
+  document.querySelectorAll('[data-band]').forEach(el=>{const selected=el.dataset.band===state.band;el.classList.toggle('active',selected);el.setAttribute('aria-pressed',String(selected));});
+  $('chart-count').textContent=networks().filter(n=>n.band===state.band).length+' сетей';
   renderChannelSvg();renderChannelBest();
 }
 function addHistory(snap){
@@ -286,10 +287,14 @@ function renderSpeed(){
 }
 function renderAdapterOptions(){
   const values=[{id:'',name:'Все адаптеры (авто)',state:''},...state.adapters];
-  const markup=values.map(a=>`<option value="${esc(a.id)}">${esc(a.name||a.description||a.id)}${a.state==='connected'?' · подключён':''}</option>`).join('');
+  const markup=values.map(a=>{
+    const hardware=a.name||a.description||a.id;
+    const aliasName=a.interface_name&&a.interface_name!==hardware?` (${a.interface_name})`:'';
+    return `<option value="${esc(a.id)}">${esc(hardware+aliasName)}${a.state==='connected'?' · подключён':''}</option>`;
+  }).join('');
   for(const key of ['adapter-select','setting-adapter']){
     const el=$(key);if(!el)continue;
-    const signature=values.map(a=>a.id+':'+a.name+':'+a.state).join('|');
+    const signature=values.map(a=>a.id+':'+a.name+':'+a.interface_name+':'+a.state).join('|');
     if(el.dataset.signature!==signature){el.innerHTML=markup;el.dataset.signature=signature;}
     el.value=state.settings.adapter_id||'';
     if(el.selectedIndex < 0)el.value='';
@@ -348,6 +353,15 @@ function fillSettingsForm(){
 }
 function sidebarStatus(){
   const n=connected(), info=state.snapshot?.info||{};
+  const selected=state.adapters.find(a=>a.id===state.settings.adapter_id);
+  const source=selected?.name||selected?.description|| (state.settings.adapter_id?'Адаптер не определён':'Все Wi-Fi-адаптеры (авто)');
+  $('ctx-connect').textContent=state.demo?'Демо · '+(n?alias(n.ssid):'нет сети'):(n?alias(n.ssid):'Нет подключения');
+  $('ctx-adapter').textContent=source;
+  $('ctx-adapter').title=source+(selected?.interface_name?' · '+selected.interface_name:'');
+  $('ctx-gateway').textContent=info.gateway||'Не определён';
+  $('ctx-networks').textContent=String(networks().length);
+  $('ctx-connect').parentElement.classList.toggle('offline',!n);
+
   $('sidebar-ssid').textContent=n?alias(n.ssid):'Нет Wi-Fi подключения';
   $('sidebar-count').textContent=networks().length;
   $('sidebar-state').textContent=n?'Подключено к Wi-Fi':'Wi-Fi не подключён';
@@ -371,13 +385,14 @@ function renderAll(){
 function changePage(page){
   if(!PAGES[page])return;
   state.page=page;document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id==='view-'+page));
-  document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active',el.dataset.page===page));
+  document.querySelectorAll('.nav-item').forEach(el=>{const selected=el.dataset.page===page;el.classList.toggle('active',selected);el.setAttribute('aria-current',selected?'page':'false');});
   $('breadcrumb-current').textContent=PAGES[page];$('sidebar').classList.remove('open');
   document.title=`${PAGES[page]} — WiFi Analyzer PC`;
   $('view-'+page)?.setAttribute('data-active','1');
   if(page==='signal') renderSignalSelect();
   if(page==='settings') {fillSettingsForm();loadAdapters();}
   if(page==='speed') measureRouterPing();
+  if(location.hash!=='#'+page) history.replaceState(null,'','#'+page);
   renderAll();window.scrollTo({top:0,behavior:'instant'});
 }
 function demonstrationSnapshot(){
@@ -587,8 +602,12 @@ function bindEvents(){
 }
 async function main(){
   bindEvents();
+  const requested=decodeURIComponent(location.hash.replace(/^#/,''));
+  if(PAGES[requested])changePage(requested);
+
   try{let h=JSON.parse(localStorage.getItem('wifi-history-v1')||'{}');if(h&&typeof h==='object'&&!Array.isArray(h))state.history=h;}catch{}
   await loadSettings();await loadAdapters();fillSettingsForm();
+  document.querySelectorAll('.nav-item').forEach(el=>el.setAttribute('aria-current',el.dataset.page===state.page?'page':'false'));
   await scan();startTimer();await live();
 }
 main();

@@ -1,116 +1,283 @@
-/* Version 1.1 — compact Android 9.4-inspired analyzer appearance.
-   This is an independent UI, without embedded assets from the APK. */
-:root{--bg:#08090b;--sidebar:#111214;--card:#151617;--card2:#1b1c1e;--line:#333437;--line2:#28292c;--text:#f1f1f2;--muted:#b5b6b8;--muted2:#85868b;--cyan:#ffca36;--purple:#9a8cff;--blue:#74b7ff;--green:#5dd98b;--orange:#ffd16b;--red:#ff7777;--shadow:none; color-scheme:dark}
-html{background:#090909}body{background:var(--bg);font-size:13px;line-height:1.45;color:#f1f1f2}
-.app-shell{display:block;min-height:100vh}
-.sidebar{position:sticky!important;top:0!important;left:auto!important;width:100%!important;height:auto!important;min-height:58px;z-index:30;display:flex;flex-direction:row;flex-wrap:wrap;align-items:stretch;gap:0;background:#0d0d0e;border-bottom:1px solid #353535;overflow:visible;box-shadow:0 4px 20px #0007;transform:none!important}
-.brand{display:flex;align-items:center;gap:10px;margin:0!important;padding:9px 22px!important;min-width:215px;border-right:1px solid #292929}
-.brand-icon{background:#1f2124!important;border:1px solid #424345!important;border-radius:50%!important;height:36px!important;width:36px!important;color:#ffd24a!important;box-shadow:none!important}
-.brand-name{font-size:16px!important;letter-spacing:0!important;font-weight:790;color:#f2f2f2}.brand-name span{color:#ffca36!important}.brand-version{font-size:9px!important;letter-spacing:1.4px!important;color:#777!important}.brand-version span{color:#ffd34d}
-.sidebar .nav-label,.nav-label-inner,.nav-separator,.sidebar-bottom{display:none!important}
-.navigation{display:flex!important;flex:1;align-items:stretch;gap:0!important;padding:0 12px!important;min-width:0}
-.navigation .nav-item{position:relative;display:flex;align-items:center;justify-content:center;width:auto!important;min-width:0;gap:7px;padding:12px 14px!important;margin:0!important;color:#b9b9b9!important;background:transparent!important;border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;font-weight:650;font-size:12px;white-space:nowrap;transition:color .16s,background-color .16s}
-.navigation .nav-item:hover{background:#242424!important;color:#fff!important}
-.navigation .nav-item.active{color:#ffd13d!important;background:#1b1a16!important;border-bottom-color:#ffcf3c!important}
-.navigation .nav-item svg{width:17px!important;height:17px!important}
-.navigation .active-dot{display:none!important}
-.nav-counter{border-radius:10px;background:#3e3b2a!important;color:#ffdc6f!important;padding:1px 6px}
-.main-content{width:100%!important;margin-left:0!important;min-height:calc(100vh - 58px);background:#09090a}
-.topbar{height:47px!important;min-height:47px;background:#131415;border-bottom:1px solid #303032;padding:0 27px!important}
-.breadcrumb{color:#aaa;letter-spacing:.12em;font-size:10px}
-.breadcrumb span:last-child{color:#ffcb38!important}
-.topbar-right{gap:12px!important}
-.live-label{color:#61df8f!important;font-size:10px!important;letter-spacing:1.3px}
-.live-dot,.status-bubble{background:#66d98a!important;box-shadow:0 0 10px #44cb7599!important}
-.live-rssi{font-size:14px;font-weight:780;color:#ffce36;white-space:nowrap;min-width:80px;text-align:right}
-.scan-progress{font-size:10px;color:#9d9d9f;min-width:170px;text-align:right;white-space:nowrap}
-.last-scan{color:#868686!important;font-size:10px}
-.button{border-radius:7px!important;box-shadow:none!important}
-.button-secondary{border:1px solid #515151!important;background:#242425!important;color:#e8e8e8!important}
-.button-secondary:hover{background:#333!important}
-.button-primary{background:#ffcb36!important;color:#16130a!important;border:1px solid #e9b82f!important;font-weight:800!important}
-.button-primary:hover{background:#ffda61!important}
-.page-body{max-width:1600px;width:100%;margin:0 auto;padding:23px 27px 40px!important}
-.page-heading{margin-bottom:15px!important;gap:16px!important}
-.overline,.eyebrow{color:#ffcb36!important;font-size:10px!important;letter-spacing:1.3px!important}
-.page-heading h1{font-weight:800;font-size:27px!important;letter-spacing:-.8px;margin:3px 0!important}
-.heading-accent{color:#ffd038!important}
-.page-heading p{font-size:12px!important;color:#959595!important;line-height:1.5;margin:3px 0 0!important}
-.panel,.metric-card,.stat-cell{border:1px solid #383839!important;background:#151516!important;border-radius:7px!important;box-shadow:none!important}
-.panel{padding:18px 19px!important}
-.panel-heading{margin:0 0 14px!important;padding:0 0 10px!important;border-bottom:1px solid #303031}
-.panel-heading h2{font-size:14px!important;color:#f6f6f6!important;letter-spacing:0!important}
-.panel-foot{border-color:#333!important;color:#999!important}
-.muted,.small-muted,.tiny-label{color:#9d9d9f!important}
-.segmented{background:#1b1b1c!important;border:1px solid #444!important;padding:3px!important;gap:3px!important;border-radius:6px!important;box-shadow:none}
-.segmented button{padding:9px 15px!important;border-radius:4px!important;font-weight:760!important;color:#aaa!important}
-.segmented button.active{background:#ffcd3c!important;color:#171717!important;box-shadow:none!important}
-.segmented button:hover:not(.active){background:#393939!important;color:#fff!important}
-.wide-chart-panel{padding:13px 15px 11px!important;margin-bottom:15px!important}
-.wide-chart-panel>.panel-heading{padding:0 2px 9px!important;margin-bottom:8px!important}
-.chart-note{font-size:10px!important;color:#9c9c9c!important}
-.channel-svg-wrap{height:490px!important;min-height:490px!important;background:#171718!important;padding:2px!important;border:1px solid #2c2c2c;border-radius:3px}
-.channel-svg-wrap>.chart-svg{height:100%!important;width:100%!important;display:block}
-.chart-svg text{font-family:'Segoe UI',Arial,sans-serif!important}
-.chart-caption{color:#919192!important;border-top:1px solid #333;padding-top:9px;margin:7px 0 0!important;font-size:10px!important}
-.chart-legend{display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px;padding:12px 5px 9px;border-top:1px solid #333;max-height:99px;overflow:auto}
-.network-legend-item{display:flex;align-items:center;gap:6px;border:1px solid #333;background:#1f2021;color:#ddd;border-radius:4px;padding:5px 8px;font-size:11px;white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis}
-.network-legend-item i{width:8px;height:8px;border-radius:50%;flex:0 0 8px}
-.network-legend-item small{font-size:10px;color:#a2a2a4;margin-left:2px}
-.signal-legend .network-legend-item{cursor:pointer}
-.signal-legend .network-legend-item:hover,.signal-legend .network-legend-item.selected{border-color:#e5ad21;color:#ffe08f;background:#2d291d}
-.channel-bottom{gap:14px!important}
-.channel-best-row,.density-row,.network-item,.device-row{border-color:#323235!important}
-.channel-rank.top{background:#ffce3c!important;color:#171717!important}
-.channel-score,.best-main strong,.score-label strong{color:#ffca36!important}
-.score-track span,.density-bar span{background:linear-gradient(90deg,#d79516,#ffd453)!important}
-.hero-card{background:#1c1c1d!important;border:1px solid #434343!important;border-radius:7px!important}
-.hero-signal{border-color:#caa531!important;background:#282619!important;color:#ffe293!important}
-.metric-card{background:#171718!important}
-.metric-icon,.network-icon,.device-icon{background:#292618!important;color:#ffcf36!important}
-.metric-label,.metric-sub,.network-identity span{color:#a7a7aa!important}
-.metric-value,.stat-cell strong,.signal-stat strong{color:#eee!important}
-.badge{border:1px solid #414141!important;background:#262626!important;color:#cfcfcf!important}
-.badge.green{border-color:#356c46!important;color:#78e9a4!important;background:#203329!important}
-.select,.modal-input,.input-wrap,.input-wrap input{background:#252526!important;color:#eee!important;border-color:#444!important}
-.select:focus,.modal-input:focus{border-color:#ffd241!important}
-.data-table th{background:#202021!important;color:#bcbcbc!important;border-color:#3b3b3b!important}
-.data-table td{border-color:#323232!important}
-.data-table tr:hover td{background:#212122!important}
-.signal-toolbar,.signal-stat-row{margin-bottom:14px!important}
-.signal-svg-wrap{height:430px!important;min-height:430px!important;border:1px solid #323232;background:#171718;padding:2px}
-.signal-svg-wrap svg{width:100%!important;height:100%!important}
-.signal-stat{background:#202021!important;border:1px solid #3c3c3d!important;border-radius:6px!important}
-.signal-log-item{background:#242424!important;border-color:#3d3d3d!important}
-.tracking-indicator{color:#6cdb90!important}
-.privacy-caption,.information-card{background:#24221a!important;color:#bcb4a3!important;border-color:#4b4639!important}
-.demo-banner{background:#312a1a!important;color:#f8dc99!important;border-color:#8e7534!important}
-.demo-banner button,.text-link{color:#ffcd39!important}
-.notice{background:#322819!important;border-color:#8a5c2b!important;color:#f6d5a0!important}
-.app-footer{border-color:#2c2c2d!important;color:#767676!important}
-/* Compact phone layout retains the same tab-based navigation as Android. */
-@media(max-width:1280px){.brand{min-width:184px!important;padding:9px 11px!important}.navigation{padding:0 4px!important}.navigation .nav-item{padding:11px 9px!important;font-size:11px}.page-body{padding:18px 16px!important}}
-@media(max-width:1000px){.sidebar{display:block!important}.brand{height:52px!important;border:0!important;border-bottom:1px solid #303030}.navigation{width:100%;display:flex!important;flex-wrap:nowrap!important;overflow:auto!important;scrollbar-width:thin}.navigation .nav-item{flex:0 0 auto!important;height:44px!important}.topbar{padding:0 14px!important}.scan-progress{display:none}.channel-svg-wrap{height:440px!important;min-height:440px!important}.signal-svg-wrap{height:400px!important;min-height:400px!important}}
-@media(max-width:600px){.page-body{padding:12px 9px 24px!important}.page-heading h1{font-size:22px!important}.page-heading{flex-direction:column;align-items:stretch!important}.navigation .nav-item{font-size:10px!important;padding:9px 10px!important}.navigation .nav-item svg{width:15px!important}.channel-svg-wrap{height:360px!important;min-height:360px!important}.signal-svg-wrap{height:330px!important;min-height:330px!important}.wide-chart-panel{padding:10px 8px!important}.live-rssi{font-size:12px;min-width:0}.topbar .breadcrumb{display:none}.last-scan{display:none}.segment{width:100%}.segmented button{padding:7px 10px!important}}
-/* Explicit direction overrides legacy column-navigation rules. */
-.sidebar{flex-direction:row!important;flex-wrap:nowrap!important}
-.navigation{flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important}
-@media(max-width:1000px){.sidebar{flex-direction:column!important}.navigation{flex-direction:row!important;flex-wrap:nowrap!important}}
+/* WiFi Analyzer PC 1.3 — measurement console.
+   UI/UX Pro Max principles: accessibility > interaction > responsive layout > chart clarity.
+   Independent implementation; no proprietary Android assets. */
+:root {
+  color-scheme: dark;
+  --bg:#0b0e13; --sidebar:#10141b; --card:#151b23; --card2:#1b222c;
+  --line:#2b3441; --line2:#222b36; --text:#f1f5f9; --muted:#afbbca;
+  --muted2:#8b9bad; --cyan:#ffcf60; --purple:#b7a1ff; --blue:#78b9ff;
+  --green:#67dcaa; --orange:#ffb46e; --red:#ff8b91;
+  --accent:#ffcf60; --accent-hi:#ffe1a0; --focus:#ffe6a6;
+  --shadow:0 10px 32px rgba(0,0,0,.14);
+  --radius:13px;
+  font-family: 'Segoe UI Variable','Segoe UI',Inter,system-ui,-apple-system,sans-serif;
+}
+html {background:var(--bg);scroll-behavior:smooth}
+body {background:var(--bg);color:var(--text);font-size:14px;line-height:1.55;min-width:320px}
+button,select,input {font-family:inherit}
+button, a, select, input { -webkit-tap-highlight-color:transparent }
+:where(button,a,input,select,[role="button"]):focus-visible {
+  outline:2px solid var(--focus)!important; outline-offset:3px!important;
+}
+::selection {background:rgba(255,207,96,.32)}
+::-webkit-scrollbar {width:9px;height:9px}
+::-webkit-scrollbar-track {background:#111721}
+::-webkit-scrollbar-thumb {background:#3b4656;border-radius:12px;border:2px solid #111721}
+/* Shell: compact horizontal navigation as in the reference analyzer. */
+.app-shell {display:block;min-height:100vh}
+.sidebar {
+  position:relative;top:auto;left:auto;inset:auto;z-index:33;
+  height:auto;width:100%;padding:0;min-height:72px;
+  background:#10151d;border:0;border-bottom:1px solid #35404e;
+  display:flex;flex-direction:row;align-items:center;gap:0;
+  box-shadow:0 2px 18px rgba(0,0,0,.22);transform:none;
+}
+.brand {padding:16px 25px;margin:0;gap:12px;min-width:258px;border-right:1px solid #2a3440;align-self:stretch}
+.brand-icon {
+  width:42px;height:42px;border:1px solid #655532;border-radius:12px;
+  background:linear-gradient(150deg,#39301b,#202025);color:var(--accent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);flex:none;
+}
+.brand-icon svg {height:23px;width:23px}
+.brand-name {color:#f7f8fa;font-size:18px;font-weight:800;letter-spacing:-.7px}
+.brand-name span,.brand-version span {color:var(--accent)}
+.brand-version {margin-top:1px;color:#96a2b3;font-size:10px;letter-spacing:1.9px}
+.sidebar>.nav-label,.nav-label-inner,.nav-separator,.sidebar-bottom {display:none!important}
+.navigation {flex:1;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:stretch;justify-content:flex-start;gap:3px;padding:0 15px;min-width:0;overflow-x:auto;scrollbar-width:thin;overscroll-behavior-inline:contain}
+.navigation .nav-item {
+  color:#aab5c3;background:transparent;border:1px solid transparent;border-bottom:3px solid transparent;
+  border-radius:8px 8px 0 0;position:relative;flex:0 0 auto;
+  width:auto;min-height:67px;padding:13px 15px;margin:0;display:flex;gap:9px;
+  align-items:center;justify-content:center;font-weight:700;font-size:12px;white-space:nowrap;
+  transition:background .16s,color .16s,border-color .16s;
+}
+.navigation .nav-item svg {width:17px;height:17px;stroke-width:2}
+.navigation .nav-item:hover {background:#222b36;color:#fff}
+.navigation .nav-item.active {background:linear-gradient(180deg,#25261e,#25241b);color:var(--accent-hi);border-bottom-color:var(--accent);box-shadow:none}
+.navigation .active-dot {display:none!important}
+.nav-counter {margin-left:2px;border-radius:99px;background:#34302a;color:#ffe2a0;border:1px solid #665435;padding:0 7px;font-size:10px}
+.main-content {margin-left:0;width:100%;min-height:calc(100vh - 72px);background:var(--bg)}
+.topbar {
+  position:sticky;top:0;z-index:22;height:auto;min-height:68px;gap:16px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:11px max(25px,calc((100vw - 1650px)/2));
+  border-bottom:1px solid #27313c;background:rgba(19,24,32,.96);backdrop-filter:blur(18px);
+}
+.topbar-left,.topbar-right {display:flex;align-items:center;gap:12px;min-width:0}
+.topbar-right {flex-wrap:wrap;justify-content:flex-end}
+.breadcrumb {font-size:11px;color:#8999ab;letter-spacing:1.1px;white-space:nowrap}
+.breadcrumb span {color:#556274;margin:0 6px}
+.breadcrumb span:last-child {color:#f0d28a}
+.menu-btn {display:none!important}
+.adapter-top {display:flex;align-items:center;gap:9px;font-size:11px;color:#aebdcf;white-space:nowrap;font-weight:650}
+.adapter-top .select {width:clamp(166px,18vw,318px);max-width:318px;min-width:150px;height:38px;font-size:12px}
+.live-label {color:#92efba;font-size:11px;font-weight:800;letter-spacing:1px;display:flex;gap:7px}
+.live-rssi {min-width:76px;color:#fbd57b;font-weight:800;font-size:15px;letter-spacing:-.3px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.live-dot,.status-bubble {background:#6bdf9d;box-shadow:0 0 0 3px #62da9925}
+.scan-progress {font-size:11px;color:#b0bbca;min-width:0;white-space:nowrap}
+.last-scan {font-size:11px;color:#91a0b2;white-space:nowrap}
+.vertical-divider {background:#35414f;height:22px}
+.button {min-height:40px;border-radius:9px;box-shadow:none;font-weight:750;padding:10px 15px;transition:background .15s,border-color .15s,color .15s,transform .15s}
+.button-sm {min-height:36px;padding:8px 12px}
+.button-primary {background:var(--accent);color:#1f1909;border:1px solid #ffd980;box-shadow:none}
+.button-primary:hover:not(:disabled) {background:#ffe09a;transform:none}
+.button-secondary {background:#242d38;color:#e7eef7;border:1px solid #435064}
+.button-secondary:hover:not(:disabled) {background:#354253;border-color:#7c8ca3;color:#fff}
+.icon-btn {min-width:40px;min-height:40px;border-radius:9px}
+.icon-btn:hover {background:#25303e}
+/* Shared content hierarchy */
+.page-body {max-width:1650px;width:100%;margin:0 auto;padding:30px 27px 40px}
+.page-heading {min-height:auto;margin-bottom:22px;gap:20px;align-items:flex-end}
+.overline {color:var(--accent);font-size:11px;font-weight:800;letter-spacing:1.8px;margin-bottom:5px}
+.eyebrow {color:#9eb0c4;font-size:10px;font-weight:800;letter-spacing:1.4px;margin-bottom:4px}
+.page-heading h1 {font-size:clamp(25px,2.1vw,34px);line-height:1.2;letter-spacing:-.9px;font-weight:800;margin:0 0 8px}
+.heading-accent {color:var(--accent)}
+.page-heading p {font-size:13px;color:#acb9c9;line-height:1.55;margin:0;max-width:850px}
+.panel,.metric-card,.stat-cell {
+  border:1px solid #303b49;background:#171d26;border-radius:var(--radius);box-shadow:var(--shadow);
+}
+.panel {padding:20px 22px;min-width:0}
+.panel-heading {border-bottom:1px solid #303a47;margin-bottom:17px;padding-bottom:13px;gap:12px}
+.panel-heading h2 {font-size:16px;color:#f1f4f8;letter-spacing:-.25px;font-weight:750}
+.panel-foot {color:#aeb9c6;border-color:#303a47}
+.panel-foot strong {color:#eef3fb}
+.muted,.small-muted,.tiny-label,.chart-caption {color:#9eacbd}
+.chart-note {color:#b1bdca;font-size:11px}
+.two-columns {gap:16px;margin-bottom:16px}
+.segmented {background:#202833;border:1px solid #46505e;padding:4px;gap:4px;border-radius:10px;box-shadow:none;display:flex;align-items:stretch}
+.segmented button {padding:10px 18px;border-radius:7px;color:#b9c6d3;font-weight:750;min-height:38px}
+.segmented button.active {background:var(--accent);color:#231a08;box-shadow:0 2px 8px #0002}
+.segmented button:hover:not(.active) {background:#344252;color:#fff}
+.wide-chart-panel {padding:19px 22px 15px;margin-bottom:16px}
+.wide-chart-panel>.panel-heading {margin-bottom:12px}
+.channel-svg-wrap,.signal-svg-wrap {
+  background:linear-gradient(180deg,#151d27 0%,#121820 100%);border:1px solid #354253;
+  border-radius:9px;overflow:hidden;position:relative;
+}
+.channel-svg-wrap {height:490px;min-height:490px;padding:6px 3px}
+.signal-svg-wrap {height:430px;min-height:430px;padding:5px 3px}
+.channel-svg-wrap svg,.signal-svg-wrap svg {display:block;width:100%;height:100%}
+.chart-svg text {font-family:'Segoe UI',Arial,sans-serif}
+.chart-caption {font-size:12px;line-height:1.6;border-top:1px solid #303a47;margin:7px 0 0;padding-top:12px}
+.chart-legend {display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding:10px 0 8px;border-top:1px solid #303a47;max-height:136px;overflow:auto}
+.network-legend-item {display:flex;align-items:center;gap:8px;border:1px solid #3b4755;background:#222b37;color:#ecf1f8;border-radius:7px;padding:7px 10px;font-size:12px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.network-legend-item i {width:9px;height:9px;flex:0 0 9px;border-radius:3px}
+.network-legend-item small {font-size:11px;margin-left:2px;color:#adb9c9;font-variant-numeric:tabular-nums}
+.signal-legend .network-legend-item {cursor:pointer}
+.signal-legend .network-legend-item:hover,.signal-legend .network-legend-item.selected {border-color:var(--accent);background:#353021;color:#ffe0a0}
+/* Instrument-style live status strip */
+.telemetry {display:grid;grid-template-columns:minmax(170px,1.25fr) minmax(180px,1.5fr) repeat(2,minmax(125px,.75fr));gap:1px;background:#2c3642;border:1px solid #313c49;border-radius:12px;overflow:hidden;margin:0 0 25px;box-shadow:0 6px 22px #0002}
+.telemetry-cell {min-height:68px;padding:12px 18px;background:#161e28;min-width:0}
+.telemetry-cell label {display:block;font-size:10px;letter-spacing:1.2px;font-weight:800;color:#91a6bc;text-transform:uppercase;margin-bottom:6px}
+.telemetry-cell strong {display:block;font-size:14px;color:#f6f8fa;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.02em}
+.telemetry-cell:first-child strong {color:#88eab8}
+.telemetry-cell:last-child strong {color:#ffda8a}
+/* Cards and data visualization */
+.hero-card {border:1px solid #475768;border-radius:var(--radius);background:linear-gradient(110deg,#202c38,#17232d 60%,#252719);padding:26px 30px}
+.hero-card:after {background:radial-gradient(circle,#ffcc6025,transparent 72%)}
+.hero-label {color:#ffdb90}
+.hero-description {color:#b8c7d6}
+.hero-signal {background:#343221;border:8px solid #6f5a30;box-shadow:0 0 0 1px #ba9848;color:#ffda8f}
+.hero-signal span {color:#d8bd87}
+.metric-card {background:#181f29;min-height:125px;padding:19px}
+.metric-icon,.network-icon,.device-icon {background:#373223;color:#ffdc91;border-radius:10px}
+.metric-icon.purple {background:#302941;color:#c4adff}
+.metric-icon.orange {background:#3a3025;color:#ffca86}
+.metric-icon.blue {background:#253342;color:#a0d1ff}
+.metric-label,.metric-sub,.network-identity span {color:#aab8c9}
+.metric-value,.signal-stat strong,.stat-cell strong {color:#f0f4f8;font-variant-numeric:tabular-nums}
+.best-main {background:#282b24;border:1px solid #55503b;border-radius:10px}
+.best-badge {background:#493f23;color:#ffe09a}
+.best-main strong,.score-label strong,.channel-score {color:var(--accent)}
+.score-track {background:#2b3541}
+.score-track span,.density-bar span {background:linear-gradient(90deg,#b98930,#ffdc80)}
+.channel-rank.top {background:var(--accent);color:#211909}
+.channel-best-row,.density-row,.network-item,.device-row {border-color:#303b4a}
+.stat-cell {background:#181f29}
+.mini-channel-chart {min-height:170px}
+.badge {background:#27303b;border:1px solid #455165;color:#e5edf8}
+.badge.green {border-color:#34715e;background:#173c32;color:#86ebba}
+.select,.modal-input,.input-wrap,.input-wrap input {background:#222b37;color:#eff4fa;border-color:#48596d;border-radius:8px}
+.select:hover,.modal-input:hover {border-color:#708096}
+.select:focus,.modal-input:focus {border-color:var(--accent)}
+.select option {background:#202832;color:#f0f4f8}
+.input-wrap {min-height:42px}
+.data-table th {background:#212a35;color:#b8c5d6;border-color:#3b4553;font-size:11px;letter-spacing:.5px}
+.data-table td {border-color:#303a47;color:#e6edf5}
+.data-table tr:hover td {background:#202a35}
+.data-table tr:nth-child(even) td {background:#19222c}
+.data-table tr:nth-child(even):hover td {background:#23303d}
+.table-panel {padding:0;overflow:hidden}
+.table-panel .toolbar {padding:17px 20px}
+.table-scroller {overflow:auto;max-width:100%}
+.signal-stat {background:#222b35;border:1px solid #374454;border-radius:9px}
+.signal-log-item {background:#202936;border-color:#344354}
+.tracking-indicator {color:#7ce8ad}
+.privacy-caption,.information-card {background:#2b281e;color:#e0cea3;border-color:#514631;border-radius:10px}
+.demo-banner {background:#35301f;border-color:#6b5730;color:#ffe0a0}
+.notice {background:#402d22;border-color:#815436;color:#ffd5a9}
+.demo-banner button,.text-link {color:var(--accent)}
+.text-link:hover {color:var(--accent-hi)}
+.setting-row {border-color:#303b49}
+.alias-item {border-color:#303b49}
+/* Speed widget and router latency */
+.speed-new-layout {display:grid;grid-template-columns:minmax(0,1.55fr) minmax(290px,1fr);gap:17px;align-items:start}
+.speed-2ip-frame {display:flex;justify-content:center;align-items:flex-start;min-height:570px;background:#121820;border:1px solid #344253;border-radius:10px;overflow:auto}
+.speed-2ip-frame iframe {width:100%;max-width:710px;min-width:350px;height:575px;border:0;background:#121820}
+.speed-2ip-panel>.small-muted {margin-top:13px;line-height:1.65}
+.router-latency {display:flex;justify-content:center;align-items:baseline;gap:12px;padding:25px 0 0}
+.router-latency strong {font-size:clamp(51px,5vw,74px);font-weight:800;letter-spacing:-3px;color:var(--accent);font-variant-numeric:tabular-nums}
+.router-latency span {color:#bdc8d6}
+.router-ping-state {min-height:36px;text-align:center;color:#8ce5af;font-size:12px;margin-bottom:15px}
+.router-link {word-break:break-all}
+.app-footer {color:#8292a5;border-color:#29323f}
+/* Consistent UI feedback */
+.toast {background:#233c30;border-color:#48745b}
+.modal-backdrop {backdrop-filter:blur(5px)}
+.modal {background:#1a222d;border:1px solid #435165;border-radius:16px}
+.modal label {color:#ccd6e4}
+.nav-item:active,.button:active:not(:disabled) {transform:translateY(1px)}
+/* Responsive hierarchy: retain accessible, scrollable navigation and full charts. */
+@media(max-width:1500px) {
+  .brand {min-width:210px;padding:13px 16px}
+  .navigation {padding:0 9px;gap:1px}
+  .navigation .nav-item {padding:11px 10px;font-size:11px;gap:6px}
+  .topbar {padding:11px 19px}
+  .page-body {padding:26px 19px 38px}
+}
+@media(max-width:1120px) {
+  .sidebar {display:block}
+  .brand {height:60px;border-right:0;border-bottom:1px solid #2a3440}
+  .navigation {width:100%;height:53px}
+  .navigation .nav-item {min-height:53px;padding:9px 14px;font-size:12px}
+  .topbar-left .breadcrumb {display:none}
+  .topbar {justify-content:flex-end}
+  .metric-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .two-columns,.speed-new-layout {grid-template-columns:1fr}
+  .speed-router-panel {order:-1}
+  .settings-grid {grid-template-columns:1fr}
+  .settings-grid .panel:last-child {grid-column:auto}
+  .telemetry {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:720px) {
+  .brand {height:59px;padding:12px 15px}
+  .brand-icon {height:36px;width:36px}
+  .brand-name {font-size:16px}
+  .navigation {height:51px;padding:0 7px}
+  .navigation .nav-item {min-height:50px;padding:8px 13px;font-size:11px}
+  .topbar {position:sticky;top:0;min-height:58px;padding:8px 12px}
+  .topbar-right {width:100%;justify-content:space-between;gap:8px}
+  .adapter-top {flex:1;min-width:0;max-width:52%;font-size:0}
+  .adapter-top .select {width:100%;min-width:0;max-width:none;font-size:11px}
+  .last-scan,.vertical-divider,.scan-progress {display:none}
+  .live-label {font-size:10px}
+  .live-rssi {min-width:0;font-size:13px}
+  .topbar .button-sm {min-height:38px;padding:8px 11px}
+  .topbar .button-sm svg {height:16px;width:16px}
+  .topbar .button-sm span:last-child {display:none}
+  .page-body {padding:19px 12px 30px}
+  .page-heading {flex-direction:column;align-items:flex-start;gap:13px;margin-bottom:18px}
+  .page-heading h1 {font-size:26px}
+  .page-heading p {font-size:12px}
+  .page-heading>.button,.heading-right {width:100%}
+  .page-heading>.button {justify-content:center}
+  .segmented {width:100%}
+  .segmented button {flex:1;padding:9px}
+  .telemetry {margin-bottom:19px}
+  .telemetry-cell {min-height:62px;padding:10px 12px}
+  .telemetry-cell strong {font-size:12px}
+  .panel {padding:16px 14px}
+  .wide-chart-panel {padding:14px 9px}
+  .channel-svg-wrap {height:390px;min-height:390px}
+  .signal-svg-wrap {height:340px;min-height:340px}
+  .chart-legend {max-height:115px}
+  .network-legend-item {font-size:11px}
+  .chart-caption {font-size:11px}
+  .speed-2ip-frame {min-height:565px}
+  .speed-2ip-frame iframe {height:570px;min-width:350px}
+  .setting-row {flex-direction:column;align-items:stretch;gap:10px}
+  .setting-row .select {max-width:100%;width:100%}
+  .modal {max-width:calc(100vw - 28px)}
+}
+@media(max-width:450px) {
+  .telemetry {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .metric-grid,.stat-strip {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .metric-card {min-height:112px;padding:13px}
+  .metric-value {font-size:21px}
+  .panel-heading {align-items:center}
+  .panel-heading h2 {font-size:14px}
+  .channel-svg-wrap {height:330px;min-height:330px}
+  .speed-2ip-panel {padding:13px 8px}
+}
+@media(prefers-reduced-motion:reduce) {
+  html {scroll-behavior:auto}
+  *,*::before,*::after {animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
 
-/* The desktop/mobile navigation is already visible; no overlay menu needed. */
-.menu-btn{display:none!important}
-/* v1.2 Wi-Fi interface selection, native 2ip speed widget and router latency. */
-.adapter-top{display:flex;align-items:center;gap:8px;color:#c3c3c3;font-size:11px;white-space:nowrap}
-.adapter-top .select{font-size:11px;min-width:140px;max-width:240px;max-height:34px;padding:6px 10px!important;background:#262626!important;color:#f8f8f8!important;border-radius:5px!important}
-.speed-new-layout{display:grid;grid-template-columns:minmax(430px,1.65fr) minmax(280px,1fr);gap:15px;align-items:start}
-.speed-2ip-panel,.speed-router-panel{min-width:0}
-.speed-2ip-frame{display:flex;justify-content:center;align-items:start;min-height:570px;background:#121212;border:1px solid #373737;border-radius:6px;overflow:auto}
-.speed-2ip-frame iframe{width:100%;max-width:710px;min-width:350px;height:575px;border:0;display:block;background:#121212}
-.speed-2ip-panel>.small-muted{margin-top:13px;line-height:1.6}
-.router-latency{display:flex;justify-content:center;align-items:baseline;gap:10px;padding:22px 4px 2px}
-.router-latency strong{font-size:66px;font-weight:780;letter-spacing:-3px;color:#ffcf3e;font-variant-numeric:tabular-nums}
-.router-latency span{font-size:13px;color:#adadad}
-.router-ping-state{min-height:36px;text-align:center;color:#9fdab3;font-size:12px;margin-bottom:16px}
-.router-link{word-break:break-word}
-@media(max-width:1000px){.speed-new-layout{grid-template-columns:1fr}.adapter-top .select{max-width:150px}.adapter-top{font-size:0}}
-@media(max-width:680px){.speed-2ip-frame{min-height:570px}.speed-2ip-frame iframe{min-width:350px;height:575px}.topbar .adapter-top{margin-right:auto}.topbar .adapter-top .select{max-width:135px;min-width:110px}.topbar-right{margin-left:0!important;gap:6px!important}}
+.skip-link {position:fixed;left:12px;top:-80px;z-index:1000;padding:10px 15px;background:var(--accent);color:#15110b;border-radius:9px;font-weight:800}
+.skip-link:focus {top:10px}
+.telemetry-cell.offline:first-child strong {color:#ff9da1}
+.chart-heading-right {display:flex;align-items:center;gap:13px;flex-wrap:wrap}
+.chart-count {display:inline-flex;padding:5px 10px;border:1px solid #4c4939;background:#333124;color:#ffda88;border-radius:7px;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums}
+[data-icon] svg {flex-shrink:0}
+@media(max-width:700px){.chart-heading-right {gap:7px}.chart-count {padding:4px 7px}}

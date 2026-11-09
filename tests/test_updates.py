@@ -22,11 +22,44 @@ class TestAdapterSelection(unittest.TestCase):
             calls.append(args)
             return sample,0
         with patch.object(app,'command',side_effect=command), \
-             patch.object(app,'selected_adapter',return_value={'id':'adapter-1','name':'Wi-Fi 2'}):
+             patch.object(app,'selected_adapter',return_value={'id':'adapter-1','name':'Intel(R) Dual Band Wireless-AC 8260','interface_name':'Wi-Fi 2'}):
             nets, err=app.windows_scan('adapter-1')
         self.assertEqual(nets[0]['ssid'],'Home')
         self.assertIn('interface=Wi-Fi 2',calls[0])
         self.assertIsNone(err)
+
+    def test_display_hardware_name_but_preserve_connection_alias(self):
+        native = [
+            {'id': '{A1B2-CC33}', 'description': 'Беспроводная сеть', 'state': 'connected'},
+            {'id': '{D4E5-FF66}', 'description': 'Wi-Fi 2', 'state': 'disconnected'},
+        ]
+        meta = [
+            {'id': 'd4e5-ff66', 'name': 'Wi-Fi 2', 'description': 'Qualcomm Atheros 802.11', 'ip': None, 'gateway': None},
+            {'id': 'a1b2-cc33', 'name': 'Беспроводная сеть',
+             'description': 'Intel(R) Dual Band Wireless-AC 8260',
+             'ip': '192.168.1.2', 'gateway': '192.168.1.1'},
+        ]
+        with patch.object(adapter_support, 'PLATFORM', 'windows'), \
+             patch.object(adapter_support.native_wifi, 'list_interfaces', return_value=native), \
+             patch.object(adapter_support, 'windows_inventory', return_value=meta):
+            items = adapter_support.list_adapters(lambda *args, **kwargs: ('', 1))
+        self.assertEqual(items[0]['name'], 'Intel(R) Dual Band Wireless-AC 8260')
+        self.assertEqual(items[0]['interface_name'], 'Беспроводная сеть')
+        self.assertEqual(items[0]['id'], 'a1b2-cc33')
+        self.assertEqual(items[0]['gateway'], '192.168.1.1')
+        self.assertEqual(items[1]['name'], 'Qualcomm Atheros 802.11')
+        self.assertEqual(items[1]['interface_name'], 'Wi-Fi 2')
+
+    def test_hardware_name_not_used_in_netsh_fast_signal_selection(self):
+        raw = 'Name : Беспроводная сеть\nSSID : Home\nBSSID : 00:00:0C:12:34:56\nSignal : 75%'
+        adapter = {'id': 'a1b2-cc33', 'name':'Intel(R) Dual Band Wireless-AC 8260',
+                   'interface_name':'Беспроводная сеть'}
+        with patch.object(app, 'PLATFORM','windows'), \
+             patch.object(app, 'command', return_value=(raw,0)), \
+             patch.object(app, 'selected_adapter', return_value=adapter), \
+             patch.object(app.native_wifi,'read_bss',return_value=[]):
+            response=app.live_signal('a1b2-cc33')
+        self.assertEqual(response['connected']['ssid'],'Home')
 
     def test_native_cache_filtered_by_guid(self):
         sample=[{'ssid':'One','bssid':'00:00:0C:12:34:56','dbm':-54.0,'frequency':2412,'channel':1,'estimated':False,'adapter_id':'one'}]

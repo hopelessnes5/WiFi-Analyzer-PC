@@ -67,11 +67,24 @@ def list_adapters(command):
     if PLATFORM == 'windows':
         native = native_wifi.list_interfaces()
         meta = {normalize_guid(v['id']): v for v in windows_inventory(command)}
-        return [{**x, 'id': normalize_guid(x['id']),
-                 'name': meta.get(normalize_guid(x['id']), {}).get('name') or x['description'],
-                 'ip': meta.get(normalize_guid(x['id']), {}).get('ip'),
-                 'gateway': meta.get(normalize_guid(x['id']), {}).get('gateway')}
-                for x in native]
+        result = []
+        for item in native:
+            guid = normalize_guid(item['id'])
+            details = meta.get(guid, {})
+            # Get-NetAdapter.Name is a *user-set connection alias*, e.g.
+            # "Беспроводная сеть". InterfaceDescription identifies the
+            # actual device/driver, e.g. "Intel(R) Dual Band Wireless-AC 8260".
+            hardware = (details.get('description') or '').strip()
+            interface_name = (details.get('name') or '').strip()
+            native_description = (item.get('description') or '').strip()
+            result.append({**item,
+                           'id': guid,
+                           'name': hardware or native_description or interface_name or guid,
+                           'description': hardware or native_description or guid,
+                           'interface_name': interface_name or native_description or hardware,
+                           'ip': details.get('ip'),
+                           'gateway': details.get('gateway')})
+        return result
     if PLATFORM == 'linux':
         raw, _ = command(['nmcli', '-t', '-f', 'DEVICE,TYPE,STATE,CONNECTION', 'device', 'status'], timeout=8)
         result = []
