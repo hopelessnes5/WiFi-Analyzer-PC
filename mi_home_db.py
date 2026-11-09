@@ -4,6 +4,7 @@ Only exact Xiaomi model IDs or explicit MAC-to-model links may identify a model.
 OUI identifies manufacturer only and must not imply a specific device model.
 """
 from pathlib import Path
+from contextlib import closing
 import json
 import os
 import re
@@ -76,7 +77,9 @@ class MiHomeCatalog:
             if f.read(16) != b'SQLite format 3\x00':
                 raise CatalogError('Выбранный файл не является базой SQLite.')
         try:
-            with cls._connect(p) as conn:
+            # sqlite3.Connection.__exit__ commits/rolls back but does not close.
+            # Close explicitly so imported DB files can be replaced on Windows.
+            with closing(cls._connect(p)) as conn:
                 tables = {r['name'] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
                 if not {'devices', 'device_catalog', 'metadata'}.issubset(tables):
                     raise CatalogError('База не похожа на каталог Mi Home: нет таблиц devices, device_catalog, metadata.')
@@ -158,7 +161,7 @@ class MiHomeCatalog:
         model = valid_model(model)
         if not model or not self.active(): return None
         try:
-            with self._connect(self.db_path) as conn:
+            with closing(self._connect(self.db_path)) as conn:
                 r = conn.execute('SELECT model, name, name_region, category_name '
                                  'FROM devices WHERE model=? AND in_product_catalog=1 LIMIT 1', (model,)).fetchone()
                 if r is None: return None
@@ -175,7 +178,7 @@ class MiHomeCatalog:
         pattern = '%' + escaped + '%'
         limit = min(40, max(1, int(limit)))
         try:
-            with self._connect(self.db_path) as conn:
+            with closing(self._connect(self.db_path)) as conn:
                 records = conn.execute('''SELECT model, name, name_region, category_name
                     FROM devices WHERE in_product_catalog=1 AND
                     (model LIKE ? ESCAPE '\\' COLLATE NOCASE OR name LIKE ? ESCAPE '\\' COLLATE NOCASE)

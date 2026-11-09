@@ -28,6 +28,7 @@ import router_miwifi
 import router_discovery
 import mi_home_db
 import twoip_location
+import settings_service
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -36,7 +37,7 @@ WEB = ROOT / 'web'
 DATA = ROOT / 'data'
 DATA.mkdir(exist_ok=True)
 LOCK = threading.Lock()
-APP_VERSION = '1.9.6'
+APP_VERSION = '2.0.0'
 PLATFORM = 'windows' if sys.platform.startswith('win') else 'macos' if sys.platform == 'darwin' else 'linux'
 MAC_RE = re.compile(r'(?i)\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b')
 IP_RE = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b')
@@ -61,62 +62,7 @@ def command(args, timeout=12):
         return '', 1
 
 
-def dbm_from_percent(signal):
-    return round(-100 + max(0, min(100, signal)) * .5, 1)
-
-
-def freq_from_channel(ch, band=None):
-    if not ch:
-        return None
-    ch = int(ch)
-    if band == '6 GHz':
-        return 5950 + ch * 5
-    if 1 <= ch <= 14:
-        return 2484 if ch == 14 else 2407 + 5 * ch
-    if 30 <= ch <= 196:
-        return 5000 + 5 * ch
-    return None
-
-
-def band_for(freq, channel=0):
-    try:
-        f = int(freq or 0)
-        if f >= 5925:
-            return '6 GHz'
-        if f >= 4900:
-            return '5 GHz'
-        if f >= 2300:
-            return '2.4 GHz'
-    except (ValueError, TypeError):
-        pass
-    return '2.4 GHz' if channel and channel <= 14 else '5 GHz' if channel else None
-
-
-def normalize_network(ssid, bssid, signal=None, channel=None, freq=None, security='', active=False, width=None, radio=None, estimated=False, band_hint=None):
-    try:
-        channel = int(channel) if channel else None
-    except (ValueError, TypeError):
-        channel = None
-    try:
-        freq = int(re.search(r'\d+', str(freq)).group()) if freq else None
-    except (AttributeError, ValueError):
-        freq = None
-    if freq is None:
-        freq = freq_from_channel(channel, band_hint)
-    try:
-        strength = float(signal) if signal is not None else None
-    except (ValueError, TypeError):
-        strength = None
-    if strength is not None and strength >= 0:
-        strength, estimated = dbm_from_percent(strength), True
-    if strength is not None:
-        strength = round(max(-110, min(-10, strength)), 1)
-    bssid = (bssid or '').upper().replace('-', ':')
-    ssid = (ssid or '').strip() or '(скрытая сеть)'
-    return {'ssid': ssid, 'bssid': bssid, 'dbm': strength, 'channel': channel,
-            'frequency': freq, 'band': band_for(freq, channel) or band_hint, 'security': security or 'Неизвестно',
-            'connected': bool(active), 'width': width, 'radio': radio, 'estimated': estimated}
-
+from wifi_core import dbm_from_percent, freq_from_channel, band_for, normalize_network, channel_scores
 
 def wifi_adapters():
     return adapter_support.list_adapters(command)
@@ -167,19 +113,7 @@ def windows_scan(adapter_id=None):
     return nets, result.get('error')
 
 
-def split_nmcli(line):
-    items = []; buff = []; escaped = False
-    for ch in line:
-        if escaped:
-            buff.append(ch); escaped = False
-        elif ch == '\\':
-            escaped = True
-        elif ch == ':':
-            items.append(''.join(buff)); buff = []
-        else:
-            buff.append(ch)
-    items.append(''.join(buff))
-    return items
+from wifi_parsers import parse_windows_interfaces, split_nmcli
 
 
 def linux_scan(adapter_id=None):
@@ -263,39 +197,6 @@ def gateway():
     return None
 
 
-def parse_windows_interfaces(raw):
-    blocks, current = [], None
-    for line in raw.splitlines():
-        if ':' not in line:
-            continue
-        key, val = (v.strip() for v in line.split(':', 1))
-        key = key.lower()
-        if key in ('name', 'имя', 'название', 'name der schnittstelle'):
-            if current: blocks.append(current)
-            current = {'name': val}
-        else:
-            if current is None and key in ('ssid', 'bssid'):
-                current = {}
-            if current is None: continue
-            if key == 'guid': current['guid'] = adapter_support.normalize_guid(val)
-            elif key == 'ssid': current['ssid'] = val
-            elif key == 'bssid': current['bssid'] = val.upper().replace('-', ':')
-            elif any(t in key for t in ('channel','канал','kanal')):
-                m = re.search(r'\d+',val)
-                if m: current['channel'] = int(m.group())
-            elif any(t in key for t in ('signal','сигнал','señal')):
-                m = re.search(r'\d+',val)
-                if m: current['signal'] = int(m.group())
-            elif any(t in key for t in ('receive rate','скорость приема','empfangsrate')):
-                m = re.search(r'\d+(?:[,.]\d+)?',val)
-                if m: current['rx'] = float(m.group().replace(',','.'))
-            elif any(t in key for t in ('transmit rate','скорость передачи','übertragungsrate')):
-                m = re.search(r'\d+(?:[,.]\d+)?',val)
-                if m: current['tx'] = float(m.group().replace(',','.'))
-    if current: blocks.append(current)
-    return blocks
-
-
 ROUTER_CACHE_LOCK = threading.Lock()
 ROUTER_CACHE = {}
 
@@ -364,31 +265,6 @@ def details(networks, adapter_id=None):
             match = next((n for n in networks if n['bssid'].lower()==b.group(1).lower()),None)
             if match: result['connected'] = match.copy(); result['connected']['connected'] = True
     result.update(router_identity(result['gateway'], result['connected']))
-    return result
-
-
-def channel_scores(networks, connected=None):
-    active_bssid = (connected or {}).get('bssid')
-    bands = {'2.4 GHz': [1, 6, 11], '5 GHz': [36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 149, 153, 157, 161, 165],
-             '6 GHz': list(range(1, 234, 4))}
-    result = {}
-    for band, channels in bands.items():
-        candidates = []
-        relevant = [n for n in networks if n['band'] == band and n['channel'] and n['bssid'] != active_bssid]
-        for ch in channels:
-            penalty = 0
-            for n in relevant:
-                d = abs(ch - n['channel'])
-                if band == '2.4 GHz':
-                    overlap = max(0, 1 - d / 5.0)
-                else:
-                    overlap = max(0, 1 - d / max(4, (n.get('width') or 20) / 5))
-                strength = (max(-100, min(-25, n['dbm'] or -95)) + 100) / 75.0
-                penalty += overlap * (0.4 + strength * 1.6)
-            score = max(0, min(100, round(100 / (1 + penalty * .31))))
-            candidates.append({'channel': ch, 'score': score, 'interference': round(penalty, 2),
-                               'neighbors': sum(1 for n in relevant if abs(ch - n['channel']) <= (4 if band == '2.4 GHz' else 0))})
-        result[band] = sorted(candidates, key=lambda x: (-x['score'], x['channel']))
     return result
 
 
@@ -766,17 +642,9 @@ def router_ping():
     return {**result, 'ip':gw, 'timestamp':datetime.now(timezone.utc).isoformat()}
 
 
-def read_json(file, default):
-    try:
-        return json.loads(Path(file).read_text('utf-8'))
-    except (OSError, ValueError):
-        return default
-
-
-def write_json(file, payload):
-    tmp = Path(str(file) + '.tmp')
-    tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding='utf-8')
-    tmp.replace(file)
+read_json = settings_service.read_json
+write_json = settings_service.write_json
+SETTINGS = settings_service.SettingsService(DATA / 'settings.json', LOCK)
 
 
 
@@ -963,7 +831,7 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
-    server_version = 'WiFiAnalyzerPC/1.9.6'
+    server_version = f'WiFiAnalyzerPC/{APP_VERSION}'
     def log_message(self, fmt, *args):
         if not (self.path.startswith('/api/snapshot') or self.path.startswith('/api/live')):
             print('[HTTP]', fmt % args)
@@ -1006,7 +874,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/router/radios':
                 return self.send(200, {'radios': router_miwifi.parse_router_radios(ROUTER_SESSION.api('xqnetwork/wifi_detail_all')),
                                       'source': 'router'})
-            if path == '/api/settings': return self.send(200, read_json(DATA / 'settings.json', {'aliases': {}, 'refresh_seconds': 4, 'min_signal': -100, 'hidden': True, 'adapter_id': None}))
+            if path == '/api/settings': return self.send(200, SETTINGS.load())
             if path == '/api/health': return self.send(200, {'ok': True, 'platform': PLATFORM, 'version': APP_VERSION})
             files = {'/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css', '/original.css': 'original.css', '/material.css': 'material.css', '/speed-custom.css': 'speed-custom.css', '/router.css': 'router.css', '/2ip-servers.json': '2ip-servers.json', }
             if path in files:
@@ -1105,19 +973,9 @@ class Handler(BaseHTTPRequestHandler):
                 if length > 100000: return self.send(413, {'error': 'Размер данных превышен'})
                 obj = json.loads(self.rfile.read(length))
                 if not isinstance(obj, dict): return self.send(400, {'error': 'Ожидается объект'})
-                aliases = obj.get('aliases', {})
-                if not isinstance(aliases, dict) or len(aliases) > 300:
-                    return self.send(400, {'error': 'Неверный формат псевдонимов'})
-                adapter_id = obj.get('adapter_id') or None
-                if adapter_id is not None:
-                    if not isinstance(adapter_id, str) or len(adapter_id) > 100 or not any(a['id']==adapter_id and (a['id']!=ROUTER_SOURCE_ID or a['state']=='connected') for a in wifi_sources()):
-                        return self.send(400, {'error':'Выбранный Wi-Fi-адаптер не найден'})
-                data = {'aliases': {str(k)[:100]: str(v)[:100] for k, v in aliases.items()},
-                        'adapter_id': adapter_id,
-                        'refresh_seconds': max(2, min(60, int(obj.get('refresh_seconds', 4)))),
-                        'min_signal': max(-100, min(-30, int(obj.get('min_signal', -100)))),
-                        'hidden': bool(obj.get('hidden', True))}
-                with LOCK: write_json(DATA / 'settings.json', data)
+                data = SETTINGS.save(obj, lambda candidate: any(
+                    a['id'] == candidate and (a['id'] != ROUTER_SOURCE_ID or a['state'] == 'connected')
+                    for a in wifi_sources()))
                 SCAN_CACHE.configure(data['refresh_seconds'])
                 SCAN_CACHE.set_adapter(data['adapter_id'])
                 return self.send(200, data)

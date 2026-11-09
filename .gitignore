@@ -1,0 +1,19 @@
+# Local credentials and user data
+/data/2ip_api_token.txt
+/data/2ip_api_token.*.txt
+
+# Runtime settings and imported Mi Home catalog data
+/data/settings.json
+/data/settings.json.tmp
+/data/mihome_devices.sqlite
+/data/mihome_catalog_config.json
+/data/mihome_catalog_config.json.tmp
+/data/mihome_device_links.json
+/data/mihome_device_links.json.tmp
+/data/mihome_import_*.sqlite
+/data/mihome_upload_*.dat
+
+/.env
+/.env.*
+!.env.example
+/__pycache__

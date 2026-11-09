@@ -1,6 +1,8 @@
 """v1.9.4: direct Mesh diagnosis, bounded API commands, privacy and UI regressions."""
 import json
+import io
 import sys
+import urllib.error
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -73,6 +75,20 @@ class RouterCommandsTests(unittest.TestCase):
     def setUp(self):
         self.s=rm.RouterSession()
         self.s.ip='192.168.31.1';self.s.token='session123456'
+
+    def test_http_error_response_is_closed(self):
+        body=io.BytesIO(b'router error')
+        response=urllib.error.HTTPError('http://192.168.31.1/api',503,'unavailable',{},body)
+        with patch.object(self.s.transport,'open',side_effect=response):
+            with self.assertRaisesRegex(rm.RouterError,'HTTP 503'):
+                self.s._http('192.168.31.1','/cgi-bin/luci/api/test')
+        self.assertTrue(body.closed)
+
+    def test_timeout_is_bounded_and_reported(self):
+        with patch.object(self.s.transport,'open',side_effect=TimeoutError('timed out')) as open_:
+            with self.assertRaisesRegex(rm.RouterError,'ожидания ответа'):
+                self.s._http('192.168.31.1','/cgi-bin/luci/api/test',timeout=2)
+        self.assertEqual(open_.call_args.kwargs['timeout'],2)
 
     def test_command_only_allowlisted(self):
         with self.assertRaises(rm.RouterError):self.s.command('start_binding')

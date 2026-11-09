@@ -64,6 +64,7 @@ class GeoLocator:
                 'message':'Локальный каталог. Онлайн-обновлений нет.'}
 
     def token(self):
+        """Return the configured token, preferring the process environment."""
         from_env=os.environ.get('TWOIP_API_TOKEN','').strip()
         if from_env:return from_env
         try:return self.token_file.read_text(encoding='utf-8').strip()

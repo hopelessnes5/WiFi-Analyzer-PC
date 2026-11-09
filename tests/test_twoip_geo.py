@@ -62,6 +62,37 @@ class TwoIpGeoTests(unittest.TestCase):
             finally:
                 if prior is not None:os.environ['TWOIP_API_TOKEN']=prior
 
+    def test_environment_token_overrides_local_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            m=self.make(d,lambda _: {'lat':55.75,'lon':37.62})
+            prior=os.environ.get('TWOIP_API_TOKEN')
+            os.environ['TWOIP_API_TOKEN']=' environment-token '
+            try:
+                self.assertEqual(m.token(),'environment-token')
+                m.nearest()
+                self.assertEqual(m.last_token,'environment-token')
+            finally:
+                if prior is None:os.environ.pop('TWOIP_API_TOKEN',None)
+                else:os.environ['TWOIP_API_TOKEN']=prior
+
+    def test_local_token_file_fallback(self):
+        with tempfile.TemporaryDirectory() as d:
+            m=self.make(d,lambda _: {'lat':55.75,'lon':37.62})
+            prior=os.environ.pop('TWOIP_API_TOKEN',None)
+            try:
+                self.assertEqual(m.token(),'test-token')
+                m.nearest()
+                self.assertEqual(m.last_token,'test-token')
+            finally:
+                if prior is not None:os.environ['TWOIP_API_TOKEN']=prior
+
+    def test_secret_files_are_ignored_and_example_is_blank(self):
+        ignore=(ROOT/'.gitignore').read_text(encoding='utf-8')
+        example=(ROOT/'.env.example').read_text(encoding='utf-8')
+        self.assertIn('/data/2ip_api_token.txt',ignore)
+        self.assertIn('/.env',ignore)
+        self.assertRegex(example,r'(?m)^TWOIP_API_TOKEN=\s*$')
+
     def test_full_catalog_and_regions(self):
         all_=json.loads((ROOT/'web/2ip-servers.json').read_text(encoding='utf8'))
         self.assertEqual(len(all_),227)

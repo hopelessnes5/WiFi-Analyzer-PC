@@ -100,7 +100,10 @@ class RouterSession:
                 if len(body) > 2 * 1024 * 1024: raise RouterError('Ответ роутера слишком большой.')
                 content = body.decode('utf-8', 'replace')
         except urllib.error.HTTPError as exc:
-            raise RouterError('Роутер вернул HTTP ' + str(exc.code) + ' (маршрут может отсутствовать в этой прошивке)') from exc
+            # HTTPError is also a file-like response. Unlike the success path,
+            # it bypasses the response context manager above, so close it here.
+            exc.close()
+            raise RouterError('Роутер вернул HTTP ' + str(exc.code) + ' (маршрут может отсутствовать в этой прошивке)') from None
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             if isinstance(exc, TimeoutError) or 'timed out' in str(exc).lower():
                 raise RouterError('Время ожидания ответа роутера истекло (' + str(timeout) + ' с на операцию). Во время сканирования Wi-Fi радиомодуль может быть занят Mesh или обслуживанием клиентов.') from exc

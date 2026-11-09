@@ -475,18 +475,22 @@ function openModelModal(mac){
   state.modelDialogMac=mac;
   $('model-modal-mac').textContent='MAC: '+mac+' · ручная привязка только к этому устройству';
   $('model-modal-query').value='';$('model-modal-results').textContent='Введите название модели и нажмите «Найти».';
-  $('model-modal').classList.remove('hidden');$('model-modal-query').focus();
+  ModalFocus.open('model-modal',$('model-modal-query'));
 }
 async function updateModelLink(model){
   const mac=state.modelDialogMac;if(!mac)return;
+  const opener=ModalFocus.getReturnFocus('model-modal');
   try{
     const data=model?{mac,model}:{mac};
     await api(model?'/api/device-db/link':'/api/device-db/unlink',{method:'POST',data});
-    $('model-modal').classList.add('hidden');state.modelDialogMac=null;
+    ModalFocus.close('model-modal');state.modelDialogMac=null;
     toast(model?'Модель привязана к '+mac:'Привязка удалена');
     await loadMiHomeStatus();
     if(state.deviceData)await deviceRefresh(false);
     if(state.routerSession?.connected&&state.routerDevices)await routerLoad('devices');
+    if(!opener?.isConnected&&document.activeElement===document.body){
+      [...document.querySelectorAll('[data-action="model-modal-open"]')].find(el=>el.dataset.mac===mac)?.focus();
+    }
   }catch(e){toast('Ошибка привязки: '+e.message,true);}
 }
 function fillSettingsForm(){
@@ -696,8 +700,43 @@ async function saveSettings(){
 }
 function showAliasModal(ssid=''){
   $('alias-ssid').value=ssid;$('alias-name').value=state.settings.aliases[ssid]||'';
-  $('alias-modal').classList.remove('hidden');$('alias-name').focus();
+  ModalFocus.open('alias-modal',$('alias-name'));
 }
+const ModalFocus = (() => {
+  const returnTargets = new Map();
+
+  function getFocusable(modal){
+    return [...modal.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+      .filter(el=>el.getClientRects().length&&!el.closest('.hidden'));
+  }
+  function open(id,initialFocus){
+    const modal=$(id);returnTargets.set(id,document.activeElement);
+    modal.classList.remove('hidden');(initialFocus||getFocusable(modal)[0]||modal).focus();
+  }
+  function close(id){
+    const modal=$(id);if(!modal||modal.classList.contains('hidden'))return;
+    const restoreFocus=modal.contains(document.activeElement);
+    modal.classList.add('hidden');
+    const returnTarget=returnTargets.get(id);returnTargets.delete(id);
+    if(restoreFocus&&returnTarget?.isConnected)returnTarget.focus();
+  }
+  function handleKeydown(e){
+    const modals=[...document.querySelectorAll('.modal-backdrop:not(.hidden)')];
+    const modal=modals[modals.length-1];
+    if(!modal)return false;
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(modal.id);if(modal.id==='model-modal')state.modelDialogMac=null;return true;}
+    if(e.key!=='Tab')return false;
+    const focusable=getFocusable(modal);
+    if(!focusable.length){e.preventDefault();modal.focus();return true;}
+    const first=focusable[0],last=focusable[focusable.length-1];
+    if(e.shiftKey&&(document.activeElement===first||!modal.contains(document.activeElement))){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&(document.activeElement===last||!modal.contains(document.activeElement))){e.preventDefault();first.focus();}
+    return true;
+  }
+  function getReturnFocus(id){return returnTargets.get(id)||null;}
+
+  return Object.freeze({open,close,handleKeydown,getReturnFocus});
+})();
 function downloadCsv(filename,rows){
   const csv='\ufeff'+rows.map(row=>row.map(value=>`"${String(value??'').replaceAll('"','""')}"`).join(';')).join('\r\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
@@ -1190,7 +1229,7 @@ function bindEvents(){
     if(action==='mihome-db-toggle')return toggleMiHomeDB();
     if(action==='mihome-db-search')return searchMiHomeDB(false);
     if(action==='model-modal-open')return openModelModal(el.dataset.mac);
-    if(action==='model-modal-close'){$('model-modal').classList.add('hidden');state.modelDialogMac=null;return;}
+    if(action==='model-modal-close'){ModalFocus.close('model-modal');state.modelDialogMac=null;return;}
     if(action==='model-modal-search')return searchMiHomeDB(true);
     if(action==='model-modal-choose')return updateModelLink(el.dataset.model);
     if(action==='model-modal-unlink')return updateModelLink(null);
@@ -1199,14 +1238,14 @@ function bindEvents(){
     if(action==='clear-history'){state.history={};try{localStorage.removeItem('wifi-history-v1');}catch{}renderSignal();toast('История сигнала очищена');return;}
     if(action==='alias-edit')return showAliasModal(decodeURIComponent(el.dataset.ssid||''));
     if(action==='alias-add')return showAliasModal('');
-    if(action==='alias-close')return $('alias-modal').classList.add('hidden');
+    if(action==='alias-close')return ModalFocus.close('alias-modal');
     if(action==='alias-delete'){
       delete state.settings.aliases[decodeURIComponent(el.dataset.ssid||'')];renderAliasList();return toast('Псевдоним удалён. Для сохранения нажмите «Сохранить».');
     }
     if(action==='alias-save'){
       const ssid=$('alias-ssid').value.trim(), name=$('alias-name').value.trim();
       if(!ssid||!name){toast('Укажите SSID и псевдоним',true);return;}
-      state.settings.aliases[ssid]=name;$('alias-modal').classList.add('hidden');renderAliasList();toast('Псевдоним добавлен. Сохраните настройки.');return;
+      state.settings.aliases[ssid]=name;ModalFocus.close('alias-modal');renderAliasList();toast('Псевдоним добавлен. Сохраните настройки.');return;
     }
   });
   $('network-search').addEventListener('input',e=>{state.search=e.target.value;renderNetworks();});
@@ -1217,11 +1256,11 @@ function bindEvents(){
   $('speed-server-select').addEventListener('change',e=>{const el=$('speed-geolocation-status');if(el&&e.isTrusted)el.textContent='Сервер выбран вручную: '+(e.target.selectedOptions[0]?.textContent||'');});
 
 
-  $('alias-modal').addEventListener('click',e=>{if(e.target.id==='alias-modal')$('alias-modal').classList.add('hidden');});
-  $('model-modal').addEventListener('click',e=>{if(e.target.id==='model-modal'){$('model-modal').classList.add('hidden');state.modelDialogMac=null;}});
+  $('alias-modal').addEventListener('click',e=>{if(e.target.id==='alias-modal')ModalFocus.close('alias-modal');});
+  $('model-modal').addEventListener('click',e=>{if(e.target.id==='model-modal'){ModalFocus.close('model-modal');state.modelDialogMac=null;}});
   $('mihome-db-query').addEventListener('keydown',e=>{if(e.key==='Enter')searchMiHomeDB(false);});
   $('model-modal-query').addEventListener('keydown',e=>{if(e.key==='Enter')searchMiHomeDB(true);});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('model-modal').classList.add('hidden');state.modelDialogMac=null;$('alias-modal').classList.add('hidden');$('sidebar').classList.remove('open');document.body.classList.remove('drawer-open');}});
+  document.addEventListener('keydown',e=>{if(ModalFocus.handleKeydown(e))return;if(e.key==='Escape'){$('sidebar').classList.remove('open');document.body.classList.remove('drawer-open');}});
 }
 async function main(){
   bindEvents();
