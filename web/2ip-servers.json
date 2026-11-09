@@ -1,33 +1,15 @@
 [
   {
-    "id": "1478",
-    "url": "wss://server-1478.2ipcore.com:8002/ws",
-    "city": "Торонто, Канада",
-    "name": "just.hosting"
+    "id": "520",
+    "url": "wss://speedtest-2ip.kovrov.net:8001/ws",
+    "city": "Ковров, Россия",
+    "name": "Тритиум (\"КовровТелеком\")"
   },
   {
-    "id": "1176",
-    "url": "wss://server-1176.2ipcore.com:8002/ws",
-    "city": "Ауде Меер, Нидерланды",
-    "name": "Zomro"
-  },
-  {
-    "id": "1482",
-    "url": "wss://server-1482.2ipcore.com:8002/ws",
-    "city": "Гонконг, Гонконг",
-    "name": "just.hosting"
-  },
-  {
-    "id": "1480",
-    "url": "wss://server-1480.2ipcore.com:8002/ws",
-    "city": "Копенгаген, Дания",
-    "name": "just.hosting"
-  },
-  {
-    "id": "1479",
-    "url": "wss://server-1479.2ipcore.com:8002/ws",
-    "city": "Париж, Франция",
-    "name": "just.hosting"
+    "id": "695",
+    "url": "wss://2ip.nadym.tv:8001/ws",
+    "city": "Надым, Россия",
+    "name": "ВКС-Интернет"
   },
   {
     "id": "780",
@@ -36,9 +18,891 @@
     "name": "2ip.io"
   },
   {
-    "id": "1488",
-    "url": "wss://server-1488.2ipcore.com:8002/ws",
-    "city": "Сиэтл, США",
+    "id": "1125",
+    "url": "wss://server-1125.2ipcore.com:8002/ws",
+    "city": "Белгород, Россия",
+    "name": "LLC IT-Media"
+  },
+  {
+    "id": "1159",
+    "url": "wss://server-1159.2ipcore.com:8002/ws",
+    "city": "Вятские Поляны, Россия",
+    "name": "Joint Stock Company TransTeleCom"
+  },
+  {
+    "id": "1176",
+    "url": "wss://server-1176.2ipcore.com:8002/ws",
+    "city": "Ауде Меер, Нидерланды",
+    "name": "Zomro"
+  },
+  {
+    "id": "786",
+    "url": "wss://server-786.2ipcore.com:8002/ws",
+    "city": "Курск, Россия",
+    "name": "Совтест"
+  },
+  {
+    "id": "836",
+    "url": "wss://server-836.2ipcore.com:8002/ws",
+    "city": "Сочи, Россия",
+    "name": "Бизнес-Связь"
+  },
+  {
+    "id": "1177",
+    "url": "wss://server-1177.2ipcore.com:8002/ws",
+    "city": "Познань, Польша",
+    "name": "Zomro"
+  },
+  {
+    "id": "835",
+    "url": "wss://server-835.2ipcore.com:8002/ws",
+    "city": "Луганск, Украина",
+    "name": "LDS"
+  },
+  {
+    "id": "837",
+    "url": "wss://server-837.2ipcore.com:8001/ws",
+    "city": "Жодино, Беларусь",
+    "name": "Seti Plus Ltd."
+  },
+  {
+    "id": "843",
+    "url": "wss://server-843.2ipcore.com:8002/ws",
+    "city": "Нижний Тагил, Россия",
+    "name": "СетиТагила"
+  },
+  {
+    "id": "1252",
+    "url": "wss://server-1252.2ipcore.com:8002/ws",
+    "city": "Магнитогорск, Россия",
+    "name": "MTS PJSC"
+  },
+  {
+    "id": "1265",
+    "url": "wss://server-1265.2ipcore.com:8002/ws",
+    "city": "Франкфурт-на-Майне, Германия",
+    "name": "Podaon SIA"
+  },
+  {
+    "id": "842",
+    "url": "wss://server-842.2ipcore.com:8001/ws",
+    "city": "Иркутск, Россия",
+    "name": "АО Ориент-Телеком"
+  },
+  {
+    "id": "848",
+    "url": "wss://server-848.2ipcore.com:8002/ws",
+    "city": "Белый Яр, Россия",
+    "name": "Центр междугородной связи"
+  },
+  {
+    "id": "855",
+    "url": "wss://server-855.2ipcore.com:8002/ws",
+    "city": "Тюмень, Россия",
+    "name": "ООО Дельта Телесистемы"
+  },
+  {
+    "id": "1381",
+    "url": "wss://server-1381.2ipcore.com:8002/ws",
+    "city": "Тула, Россия",
+    "name": "High-quality VDS/VPS"
+  },
+  {
+    "id": "1475",
+    "url": "wss://server-1475.2ipcore.com:8002/ws",
+    "city": "Эдисон, США",
+    "name": "Podaon SIA"
+  },
+  {
+    "id": "858",
+    "url": "wss://server-858.2ipcore.com:8002/ws",
+    "city": "Белгород, Россия",
+    "name": "Лучше.net"
+  },
+  {
+    "id": "861",
+    "url": "wss://server-861.2ipcore.com:8001/ws",
+    "city": "Нефтеюганск, Россия",
+    "name": "Электронный Юганск"
+  },
+  {
+    "id": "863",
+    "url": "wss://server-863.2ipcore.com:8002/ws",
+    "city": "Можга, Россия",
+    "name": "ТелеСеть+"
+  },
+  {
+    "id": "1501",
+    "url": "wss://server-1501.2ipcore.com:8422/ws",
+    "city": "Франкфурт-на-Майне, Германия",
+    "name": "Melbikomas UAB"
+  },
+  {
+    "id": "864",
+    "url": "wss://server-864.2ipcore.com:8002/ws",
+    "city": "Рязань, Россия",
+    "name": "ОАО \"Телефонная компания \"СОТКОМ\""
+  },
+  {
+    "id": "876",
+    "url": "wss://server-876.2ipcore.com:8002/ws",
+    "city": "Владимир, Россия",
+    "name": "Yoniti"
+  },
+  {
+    "id": "885",
+    "url": "wss://server-885.2ipcore.com:8002/ws",
+    "city": "Кириши, Россия",
+    "name": "KIRISHI.Net"
+  },
+  {
+    "id": "872",
+    "url": "wss://server-872.2ipcore.com:8002/ws",
+    "city": "Краснодар, Россия",
+    "name": "Sky Telecom"
+  },
+  {
+    "id": "888",
+    "url": "wss://server-888.2ipcore.com:8002/ws",
+    "city": "Новочеркасск, Россия",
+    "name": "ОКТБ Орбита"
+  },
+  {
+    "id": "890",
+    "url": "wss://server-890.2ipcore.com:8002/ws",
+    "city": "Волноваха, Украина",
+    "name": "LanCity"
+  },
+  {
+    "id": "899",
+    "url": "wss://server-899.2ipcore.com:8001/ws",
+    "city": "Брянск, Россия",
+    "name": "RIA Link Ltd."
+  },
+  {
+    "id": "896",
+    "url": "wss://server-896.2ipcore.com:8008/ws",
+    "city": "Тосно, Россия",
+    "name": "Lentel"
+  },
+  {
+    "id": "897",
+    "url": "wss://server-897.2ipcore.com:8380/ws",
+    "city": "Новороссийск, Россия",
+    "name": "ООО \"Сервис терминал медиа\""
+  },
+  {
+    "id": "914",
+    "url": "wss://server-914.2ipcore.com:8002/ws",
+    "city": "Самара, Россия",
+    "name": "ООО «Телеком Самара»"
+  },
+  {
+    "id": "933",
+    "url": "wss://server-933.2ipcore.com:8001/ws",
+    "city": "Воронеж, Россия",
+    "name": "Телеком-Сервис"
+  },
+  {
+    "id": "935",
+    "url": "wss://server-935.2ipcore.com:8002/ws",
+    "city": "Магадан, Россия",
+    "name": "Мир антенн Группа компаний"
+  },
+  {
+    "id": "931",
+    "url": "wss://server-931.2ipcore.com:8002/ws",
+    "city": "Грозный, Россия",
+    "name": "CJSC Vainah Telecom"
+  },
+  {
+    "id": "936",
+    "url": "wss://server-936.2ipcore.com:8002/ws",
+    "city": "Кинешма, Россия",
+    "name": "KINNET"
+  },
+  {
+    "id": "939",
+    "url": "wss://server-939.2ipcore.com:8002/ws",
+    "city": "Ангарск, Россия",
+    "name": "Ракета"
+  },
+  {
+    "id": "940",
+    "url": "wss://server-940.2ipcore.com:8002/ws",
+    "city": "Тюмень, Россия",
+    "name": "Zatymenka.net"
+  },
+  {
+    "id": "944",
+    "url": "wss://server-944.2ipcore.com:8001/ws",
+    "city": "Владивосток, Россия",
+    "name": "АльянсТелеком"
+  },
+  {
+    "id": "950",
+    "url": "wss://server-950.2ipcore.com:8002/ws",
+    "city": "Аксай, Россия",
+    "name": "Таймер"
+  },
+  {
+    "id": "946",
+    "url": "wss://server-946.2ipcore.com:8001/ws",
+    "city": "Магнитогорск, Россия",
+    "name": "Магинфо ЗАО"
+  },
+  {
+    "id": "956",
+    "url": "wss://server-956.2ipcore.com:8002/ws",
+    "city": "Одинцово, Россия",
+    "name": "АО ГК \"Геотел\""
+  },
+  {
+    "id": "959",
+    "url": "wss://server-959.2ipcore.com:8002/ws",
+    "city": "Шадринск, Россия",
+    "name": "Курьер Плюс"
+  },
+  {
+    "id": "965",
+    "url": "wss://server-965.2ipcore.com:9002/ws",
+    "city": "Симферополь, Украина",
+    "name": "Оптические Сети Луговое"
+  },
+  {
+    "id": "969",
+    "url": "wss://server-969.2ipcore.com:8083/ws",
+    "city": "Новосибирск, Россия",
+    "name": "Единый оператор связи"
+  },
+  {
+    "id": "972",
+    "url": "wss://server-972.2ipcore.com:8002/ws",
+    "city": "Каневская, Россия",
+    "name": "ООО \"Гуднэт\""
+  },
+  {
+    "id": "974",
+    "url": "wss://server-974.2ipcore.com:8002/ws",
+    "city": "Волжский, Россия",
+    "name": "POWERNET"
+  },
+  {
+    "id": "976",
+    "url": "wss://server-976.2ipcore.com:8002/ws",
+    "city": "Ростов-на-Дону, Россия",
+    "name": "ISP -HOST-"
+  },
+  {
+    "id": "982",
+    "url": "wss://server-982.2ipcore.com:8002/ws",
+    "city": "Красноярск, Россия",
+    "name": "G-Service"
+  },
+  {
+    "id": "983",
+    "url": "wss://server-983.2ipcore.com:8002/ws",
+    "city": "Пятигорск, Россия",
+    "name": "OOO Post ltd"
+  },
+  {
+    "id": "987",
+    "url": "wss://server-987.2ipcore.com:8002/ws",
+    "city": "Владивосток, Россия",
+    "name": "Подряд"
+  },
+  {
+    "id": "988",
+    "url": "wss://server-988.2ipcore.com:8002/ws",
+    "city": "Краснодар, Россия",
+    "name": "Кубань-Телеком"
+  },
+  {
+    "id": "990",
+    "url": "wss://server-990.2ipcore.com:8002/ws",
+    "city": "Сухум, Грузия",
+    "name": "ООО «СИСТЕМА»"
+  },
+  {
+    "id": "963",
+    "url": "wss://server-963.2ipcore.com:8002/ws",
+    "city": "Донецк, Украина",
+    "name": "ДОН АПЕКС"
+  },
+  {
+    "id": "1022",
+    "url": "wss://server-1022.2ipcore.com:8002/ws",
+    "city": "Красноярск, Россия",
+    "name": "«Axioma» (ООО «Мульти-Нет плюс»)"
+  },
+  {
+    "id": "1023",
+    "url": "wss://server-1023.2ipcore.com:8001/ws",
+    "city": "Ковров, Россия",
+    "name": "itnet 33"
+  },
+  {
+    "id": "1026",
+    "url": "wss://server-1026.2ipcore.com:8002/ws",
+    "city": "Ангарск, Россия",
+    "name": "РТА Телеком"
+  },
+  {
+    "id": "1031",
+    "url": "wss://server-1031.2ipcore.com:8002/ws",
+    "city": "Павлодар, Казахстан",
+    "name": "Твой новый телеком"
+  },
+  {
+    "id": "1046",
+    "url": "wss://server-1046.2ipcore.com:8083/ws",
+    "city": "Улан-Удэ, Россия",
+    "name": "Единый оператор связи"
+  },
+  {
+    "id": "1047",
+    "url": "wss://server-1047.2ipcore.com:8002/ws",
+    "city": "Пицунда, Грузия",
+    "name": "PicundaNET"
+  },
+  {
+    "id": "1048",
+    "url": "wss://server-1048.2ipcore.com:8002/ws",
+    "city": "Санкт-Петербург, Россия",
+    "name": "Ю Онлайн"
+  },
+  {
+    "id": "1049",
+    "url": "wss://server-1049.2ipcore.com:8002/ws",
+    "city": "Красноярск, Россия",
+    "name": "Telezon"
+  },
+  {
+    "id": "1053",
+    "url": "wss://server-1053.2ipcore.com:8002/ws",
+    "city": "Тольятти, Россия",
+    "name": "Оптик Лайн"
+  },
+  {
+    "id": "1055",
+    "url": "wss://server-1055.2ipcore.com:8002/ws",
+    "city": "Спасск-Дальний, Россия",
+    "name": "Группа Телеком"
+  },
+  {
+    "id": "1057",
+    "url": "wss://server-1057.2ipcore.com:8002/ws",
+    "city": "Ростов-на-Дону, Россия",
+    "name": "Alians Telecom Ltd."
+  },
+  {
+    "id": "1056",
+    "url": "wss://server-1056.2ipcore.com:8002/ws",
+    "city": "Стародуб, Россия",
+    "name": "Эдвер "
+  },
+  {
+    "id": "1069",
+    "url": "wss://server-1069.2ipcore.com:8002/ws",
+    "city": "Алексеевка, Россия",
+    "name": "Интерсити ООО"
+  },
+  {
+    "id": "1074",
+    "url": "wss://server-1074.2ipcore.com:8002/ws",
+    "city": "Петропавловск-Камчатский, Россия",
+    "name": "СКТВ"
+  },
+  {
+    "id": "1070",
+    "url": "wss://server-1070.2ipcore.com:8002/ws",
+    "city": "Махачкала, Россия",
+    "name": "R-LINE"
+  },
+  {
+    "id": "1075",
+    "url": "wss://server-1075.2ipcore.com:8002/ws",
+    "city": "Улан-Удэ, Россия",
+    "name": "RADIUS-NET"
+  },
+  {
+    "id": "1094",
+    "url": "wss://server-1094.2ipcore.com:8002/ws",
+    "city": "Вятские Поляны, Россия",
+    "name": "ООО ХАЙТЕК"
+  },
+  {
+    "id": "1096",
+    "url": "wss://server-1096.2ipcore.com:8002/ws",
+    "city": "Фалькенштайн, Германия",
+    "name": "2ip.io"
+  },
+  {
+    "id": "1107",
+    "url": "wss://server-1107.2ipcore.com:8002/ws",
+    "city": "Фалькенштайн, Германия",
+    "name": "2ip.io"
+  },
+  {
+    "id": "1110",
+    "url": "wss://server-1110.2ipcore.com:8002/ws",
+    "city": "Санкт-Петербург, Россия",
+    "name": "Hosting-VDS.com Москва"
+  },
+  {
+    "id": "1111",
+    "url": "wss://server-1111.2ipcore.com:8002/ws",
+    "city": "Сочи, Россия",
+    "name": "Бизнес-Связь"
+  },
+  {
+    "id": "1114",
+    "url": "wss://server-1114.2ipcore.com:8002/ws",
+    "city": "Петропавловск, Казахстан",
+    "name": "ЕсiлNet"
+  },
+  {
+    "id": "1115",
+    "url": "wss://server-1115.2ipcore.com:8002/ws",
+    "city": "Кемерово, Россия",
+    "name": "Goodline"
+  },
+  {
+    "id": "1078",
+    "url": "wss://server-1078.2ipcore.com:8002/ws",
+    "city": "Челябинск, Россия",
+    "name": "Интерсвязь"
+  },
+  {
+    "id": "1120",
+    "url": "wss://server-1120.2ipcore.com:8002/ws",
+    "city": "Пятигорск, Россия",
+    "name": "ООО 5КОМ"
+  },
+  {
+    "id": "1121",
+    "url": "wss://server-1121.2ipcore.com:8002/ws",
+    "city": "Челябинск, Россия",
+    "name": "Izet Telecom"
+  },
+  {
+    "id": "1123",
+    "url": "wss://server-1123.2ipcore.com:8002/ws",
+    "city": "Нижний Новгород, Россия",
+    "name": "Link Telecom"
+  },
+  {
+    "id": "1127",
+    "url": "wss://server-1127.2ipcore.com:8002/ws",
+    "city": "Первоуральск, Россия",
+    "name": "Интерра"
+  },
+  {
+    "id": "1128",
+    "url": "wss://server-1128.2ipcore.com:8002/ws",
+    "city": "Королев, Россия",
+    "name": "Вермонт-ИТ"
+  },
+  {
+    "id": "1131",
+    "url": "wss://server-1131.2ipcore.com:8002/ws",
+    "city": "Нижневартовск, Россия",
+    "name": "Dancer LLC"
+  },
+  {
+    "id": "1129",
+    "url": "wss://server-1129.2ipcore.com:8002/ws",
+    "city": "Махачкала, Россия",
+    "name": "Паутина (Махачкала)"
+  },
+  {
+    "id": "1130",
+    "url": "wss://server-1130.2ipcore.com:8002/ws",
+    "city": "Сочи, Россия",
+    "name": "DTEL"
+  },
+  {
+    "id": "1134",
+    "url": "wss://server-1134.2ipcore.com:8002/ws",
+    "city": "Сургут, Россия",
+    "name": "Tele-plus LLC"
+  },
+  {
+    "id": "1136",
+    "url": "wss://server-1136.2ipcore.com:8002/ws",
+    "city": "Анапа, Россия",
+    "name": "ANNEX.PRO"
+  },
+  {
+    "id": "1137",
+    "url": "wss://server-1137.2ipcore.com:8002/ws",
+    "city": "Подольск, Россия",
+    "name": "Rial Com ZAO"
+  },
+  {
+    "id": "1135",
+    "url": "wss://server-1135.2ipcore.com:8002/ws",
+    "city": "Иркутск, Россия",
+    "name": "Schulz"
+  },
+  {
+    "id": "1140",
+    "url": "wss://server-1140.2ipcore.com:8002/ws",
+    "city": "Краснодар, Россия",
+    "name": "Фридом ООО "
+  },
+  {
+    "id": "1141",
+    "url": "wss://server-1141.2ipcore.com:8002/ws",
+    "city": "Магнитогорск, Россия",
+    "name": "Фридом ООО "
+  },
+  {
+    "id": "1145",
+    "url": "wss://server-1145.2ipcore.com:8002/ws",
+    "city": "Пролетарский, Россия",
+    "name": "ООО «Нет Спейс»"
+  },
+  {
+    "id": "1146",
+    "url": "wss://server-1146.2ipcore.com:8002/ws",
+    "city": "Ярославль, Россия",
+    "name": "Гранат"
+  },
+  {
+    "id": "1142",
+    "url": "wss://server-1142.2ipcore.com:9903/ws",
+    "city": "Амвросиевка, Украина",
+    "name": "ISP NewLine RU"
+  },
+  {
+    "id": "1150",
+    "url": "wss://server-1150.2ipcore.com:8002/ws",
+    "city": "Мегион, Россия",
+    "name": "Мегион-Линк ООО"
+  },
+  {
+    "id": "1153",
+    "url": "wss://server-1153.2ipcore.com:8002/ws",
+    "city": "Ярославль, Россия",
+    "name": "ЯР.com"
+  },
+  {
+    "id": "1154",
+    "url": "wss://server-1154.2ipcore.com:8002/ws",
+    "city": "Череповец, Россия",
+    "name": "Череповец Телеком"
+  },
+  {
+    "id": "1155",
+    "url": "wss://server-1155.2ipcore.com:8002/ws",
+    "city": "Великий Новгород, Россия",
+    "name": "Новгород Телеком"
+  },
+  {
+    "id": "1165",
+    "url": "wss://server-1165.2ipcore.com:8002/ws",
+    "city": "Владикавказ, Россия",
+    "name": "M2 CONNECT LLC"
+  },
+  {
+    "id": "1162",
+    "url": "wss://server-1162.2ipcore.com:8002/ws",
+    "city": "Абакан, Россия",
+    "name": "Альфател плюс"
+  },
+  {
+    "id": "1164",
+    "url": "wss://server-1164.2ipcore.com:8002/ws",
+    "city": "Нижний Тагил, Россия",
+    "name": "Convex-Тагил"
+  },
+  {
+    "id": "1169",
+    "url": "wss://server-1169.2ipcore.com:8002/ws",
+    "city": "Нижневартовск, Россия",
+    "name": "Avantel Nizhnevartovsk"
+  },
+  {
+    "id": "1179",
+    "url": "wss://server-1179.2ipcore.com:8002/ws",
+    "city": "Халфвег, Нидерланды",
+    "name": "DarkHost"
+  },
+  {
+    "id": "1186",
+    "url": "wss://server-1186.2ipcore.com:8002/ws",
+    "city": "Франкфурт-на-Майне, Германия",
+    "name": "Hosting-VDS.com Германия"
+  },
+  {
+    "id": "1193",
+    "url": "wss://server-1193.2ipcore.com:8002/ws",
+    "city": "Владикавказ, Россия",
+    "name": "Export Telecom LLC"
+  },
+  {
+    "id": "1195",
+    "url": "wss://server-1195.2ipcore.com:8002/ws",
+    "city": "Свободы, Россия",
+    "name": "Paks LLC"
+  },
+  {
+    "id": "1196",
+    "url": "wss://server-1196.2ipcore.com:8002/ws",
+    "city": "Калининград, Россия",
+    "name": "Ekran"
+  },
+  {
+    "id": "1197",
+    "url": "wss://server-1197.2ipcore.com:8002/ws",
+    "city": "Пушкино, Россия",
+    "name": "Beirel Telecom ISP#2"
+  },
+  {
+    "id": "1198",
+    "url": "wss://server-1198.2ipcore.com:8002/ws",
+    "city": "Пушкино, Россия",
+    "name": "Beirel Telecom ISP"
+  },
+  {
+    "id": "1200",
+    "url": "wss://server-1200.2ipcore.com:8002/ws",
+    "city": "Сатпаев, Казахстан",
+    "name": "CONNECT"
+  },
+  {
+    "id": "1205",
+    "url": "wss://server-1205.2ipcore.com:8002/ws",
+    "city": "Челябинск, Россия",
+    "name": "BENET"
+  },
+  {
+    "id": "1204",
+    "url": "wss://server-1204.2ipcore.com:8002/ws",
+    "city": "Саратов, Россия",
+    "name": "SCTS-t"
+  },
+  {
+    "id": "1212",
+    "url": "wss://server-1212.2ipcore.com:8002/ws",
+    "city": "Астрахань, Россия",
+    "name": "РЕАЛ"
+  },
+  {
+    "id": "1213",
+    "url": "wss://server-1213.2ipcore.com:8002/ws",
+    "city": "Уфа, Россия",
+    "name": "Salpinx's Network"
+  },
+  {
+    "id": "1220",
+    "url": "wss://server-1220.2ipcore.com:8002/ws",
+    "city": "Барнаул, Россия",
+    "name": "ООО Енисей Сеть"
+  },
+  {
+    "id": "1226",
+    "url": "wss://server-1226.2ipcore.com:8002/ws",
+    "city": "Сочи, Россия",
+    "name": "Твинтел Юг"
+  },
+  {
+    "id": "1231",
+    "url": "wss://server-1231.2ipcore.com:8002/ws",
+    "city": "Астрахань, Россия",
+    "name": "Телплюс"
+  },
+  {
+    "id": "1234",
+    "url": "wss://server-1234.2ipcore.com:8002/ws",
+    "city": "Сургут, Россия",
+    "name": "Метросеть-Тюмень"
+  },
+  {
+    "id": "1236",
+    "url": "wss://server-1236.2ipcore.com:8002/ws",
+    "city": "Донецк, Украина",
+    "name": "ООО АМИК"
+  },
+  {
+    "id": "1235",
+    "url": "wss://server-1235.2ipcore.com:8002/ws",
+    "city": "Нижневартовск, Россия",
+    "name": "Метросеть-Сургут"
+  },
+  {
+    "id": "1241",
+    "url": "wss://server-1241.2ipcore.com:8002/ws",
+    "city": "Зарайск, Россия",
+    "name": "ООО \"Квант\""
+  },
+  {
+    "id": "1239",
+    "url": "wss://server-1239.2ipcore.com:8002/ws",
+    "city": "Ростов-на-Дону, Россия",
+    "name": "Цифровой Диалог"
+  },
+  {
+    "id": "1244",
+    "url": "wss://server-1244.2ipcore.com:8002/ws",
+    "city": "Франкфурт-на-Майне, Германия",
+    "name": "VPSPay Networks LTD"
+  },
+  {
+    "id": "1277",
+    "url": "wss://server-1277.2ipcore.com:8002/ws",
+    "city": "Владивосток, Россия",
+    "name": "Владлинк"
+  },
+  {
+    "id": "1279",
+    "url": "wss://server-1279.2ipcore.com:8002/ws",
+    "city": "Казань, Россия",
+    "name": "HOSTINVESTOR"
+  },
+  {
+    "id": "1282",
+    "url": "wss://server-1282.2ipcore.com:8002/ws",
+    "city": "Мджарр, Мальта",
+    "name": "HostingB2B LTD"
+  },
+  {
+    "id": "1283",
+    "url": "wss://server-1283.2ipcore.com:8002/ws",
+    "city": "Дубай, Арабские Эмираты",
+    "name": "HostingB2B LTD"
+  },
+  {
+    "id": "1284",
+    "url": "wss://server-1284.2ipcore.com:8002/ws",
+    "city": "Портсмут, Великобритания",
+    "name": "HostingB2B LTD"
+  },
+  {
+    "id": "1293",
+    "url": "wss://server-1293.2ipcore.com:8080/ws",
+    "city": "Бабаево, Россия",
+    "name": "ООО \"Телесистемы\""
+  },
+  {
+    "id": "1312",
+    "url": "wss://server-1312.2ipcore.com:8002/ws",
+    "city": "Старый Оскол, Россия",
+    "name": "LINK-UP-ISP.RU"
+  },
+  {
+    "id": "1294",
+    "url": "wss://server-1294.2ipcore.com:8002/ws",
+    "city": "Нефтеюганск, Россия",
+    "name": "Радио Строй"
+  },
+  {
+    "id": "1314",
+    "url": "wss://server-1314.2ipcore.com:8002/ws",
+    "city": "Орёл, Россия",
+    "name": "Ресурс-связь ЗАО"
+  },
+  {
+    "id": "1325",
+    "url": "wss://server-1325.2ipcore.com:8002/ws",
+    "city": "Франкфурт-на-Майне, Германия",
+    "name": "Fornex CVR'z"
+  },
+  {
+    "id": "1326",
+    "url": "wss://server-1326.2ipcore.com:8002/ws",
+    "city": "Рош-ха-Аин, Израиль",
+    "name": "2ip.io"
+  },
+  {
+    "id": "1327",
+    "url": "wss://server-1327.2ipcore.com:8002/ws",
+    "city": "Ноида, Индия",
+    "name": "2ip.io"
+  },
+  {
+    "id": "1328",
+    "url": "wss://server-1328.2ipcore.com:8002/ws",
+    "city": "Исандо, ЮАР",
+    "name": "2ip.io"
+  },
+  {
+    "id": "1330",
+    "url": "wss://server-1330.2ipcore.com:8002/ws",
+    "city": "Александрия, Австралия",
+    "name": "2ip.io"
+  },
+  {
+    "id": "1358",
+    "url": "wss://server-1358.2ipcore.com:8002/ws",
+    "city": "Сухум, Грузия",
+    "name": "СП ООО \"А-Мобайл\""
+  },
+  {
+    "id": "1361",
+    "url": "wss://server-1361.2ipcore.com:8002/ws",
+    "city": "Зеленоград, Россия",
+    "name": "ДатаПлэнет"
+  },
+  {
+    "id": "1382",
+    "url": "wss://server-1382.2ipcore.com:8002/ws",
+    "city": "Франкфурт-на-Майне, Германия",
+    "name": "PLAY2GO INTERNATIONAL LIMITED"
+  },
+  {
+    "id": "1331",
+    "url": "wss://server-1331.2ipcore.com:8010/ws",
+    "city": "Волгоград, Россия",
+    "name": "МТС Волгоград"
+  },
+  {
+    "id": "1391",
+    "url": "wss://server-1391.2ipcore.com:8002/ws",
+    "city": "Милан, Италия",
+    "name": "DEL"
+  },
+  {
+    "id": "1398",
+    "url": "wss://server-1398.2ipcore.com:8002/ws",
+    "city": "Нью-Йорк, США",
+    "name": "Hosting-VDS.com США"
+  },
+  {
+    "id": "1418",
+    "url": "wss://server-1418.2ipcore.com:8002/ws",
+    "city": "Челябинск, Россия",
+    "name": "k1nsh1n - Челябинск"
+  },
+  {
+    "id": "1451",
+    "url": "wss://server-1451.2ipcore.com:8002/ws",
+    "city": "Кропоткин, Россия",
+    "name": "Цифровой Диалог"
+  },
+  {
+    "id": "1478",
+    "url": "wss://server-1478.2ipcore.com:8002/ws",
+    "city": "Торонто, Канада",
+    "name": "just.hosting"
+  },
+  {
+    "id": "1481",
+    "url": "wss://server-1481.2ipcore.com:8002/ws",
+    "city": "Порту, Португалия",
+    "name": "just.hosting"
+  },
+  {
+    "id": "1483",
+    "url": "wss://server-1483.2ipcore.com:8002/ws",
+    "city": "Лос-Анджелес, США",
+    "name": "just.hosting"
+  },
+  {
+    "id": "1484",
+    "url": "wss://server-1484.2ipcore.com:8002/ws",
+    "city": "Атланта, США",
     "name": "just.hosting"
   },
   {
@@ -48,15 +912,453 @@
     "name": "just.hosting"
   },
   {
+    "id": "1486",
+    "url": "wss://server-1486.2ipcore.com:8002/ws",
+    "city": "Чикаго, США",
+    "name": "just.hosting"
+  },
+  {
+    "id": "1488",
+    "url": "wss://server-1488.2ipcore.com:8002/ws",
+    "city": "Сиэтл, США",
+    "name": "just.hosting"
+  },
+  {
+    "id": "1500",
+    "url": "wss://server-1500.2ipcore.com:8002/ws",
+    "city": "Франкфурт-на-Майне, Германия",
+    "name": "AEZA GROUP LLC"
+  },
+  {
+    "id": "1505",
+    "url": "wss://server-1505.2ipcore.com:8002/ws",
+    "city": "Фалькенштайн, Германия",
+    "name": "Hetzner Online GmbH"
+  },
+  {
+    "id": "1506",
+    "url": "wss://server-1506.2ipcore.com:8002/ws",
+    "city": "Ноябрьск, Россия",
+    "name": "Север-Связь"
+  },
+  {
+    "id": "1509",
+    "url": "wss://server-1509.2ipcore.com:8002/ws",
+    "city": "Франкфурт-на-Майне, Германия",
+    "name": "Krya Germany"
+  },
+  {
+    "id": "1513",
+    "url": "wss://server-1513.2ipcore.com:8002/ws",
+    "city": "Дронтен, Нидерланды",
+    "name": "uVPN"
+  },
+  {
+    "id": "1560",
+    "url": "wss://server-1560.2ipcore.com:8002/ws",
+    "city": "Новосибирск, Россия",
+    "name": "КПД-Телеком"
+  },
+  {
+    "id": "1520",
+    "url": "wss://server-1520.2ipcore.com:8002/ws",
+    "city": "Волгоград, Россия",
+    "name": "MTS PJSC"
+  },
+  {
+    "id": "1562",
+    "url": "wss://server-1562.2ipcore.com:8002/ws",
+    "city": "Казань, Россия",
+    "name": "IK Investor JSC"
+  },
+  {
+    "id": "1552",
+    "url": "wss://server-1552.2ipcore.com:8002/ws",
+    "city": "Франкфурт-на-Майне, Германия",
+    "name": "ExpressHost"
+  },
+  {
+    "id": "1569",
+    "url": "wss://server-1569.2ipcore.com:8002/ws",
+    "city": "Франкфурт-на-Майне, Германия",
+    "name": "DEL (10 Gbit)"
+  },
+  {
+    "id": "1572",
+    "url": "wss://server-1572.2ipcore.com:8002/ws",
+    "city": "Франкфурт-на-Майне, Германия",
+    "name": "TheDayG0ne"
+  },
+  {
+    "id": "1573",
+    "url": "wss://server-1573.2ipcore.com:8002/ws",
+    "city": "Франкфурт-на-Майне, Германия",
+    "name": "TheDayG0ne"
+  },
+  {
+    "id": "1574",
+    "url": "wss://server-1574.2ipcore.com:8002/ws",
+    "city": "Цюрих, Швейцария",
+    "name": "just.hosting"
+  },
+  {
+    "id": "1166",
+    "url": "wss://server-1166.2ipcore.com:8002/ws",
+    "city": "Минск, Беларусь",
+    "name": "LLC \"Vash internet partner\""
+  },
+  {
+    "id": "781",
+    "url": "wss://server-781.2ipcore.com:8002/ws",
+    "city": "Сингапур, Сингапур",
+    "name": "2ip.io"
+  },
+  {
+    "id": "1202",
+    "url": "wss://server-1202.2ipcore.com:8002/ws",
+    "city": "Москва, Россия",
+    "name": "ORANGE LLC"
+  },
+  {
+    "id": "1278",
+    "url": "wss://server-1278.2ipcore.com:4002/ws",
+    "city": "Амстердам, Нидерланды",
+    "name": "HOSTKEY B.V."
+  },
+  {
+    "id": "1470",
+    "url": "wss://server-1470.2ipcore.com:8002/ws",
+    "city": "Рига, Латвия",
+    "name": "Hosting-VDS.com ЛАТВИЯ"
+  },
+  {
+    "id": "1502",
+    "url": "wss://server-1502.2ipcore.com:8252/ws",
+    "city": "Стокгольм, Швеция",
+    "name": "Melbikomas UAB"
+  },
+  {
+    "id": "1508",
+    "url": "wss://server-1508.2ipcore.com:8002/ws",
+    "city": "Москва, Россия",
+    "name": "Krya Russia"
+  },
+  {
+    "id": "875",
+    "url": "wss://server-875.2ipcore.com:8002/ws",
+    "city": "Москва, Россия",
+    "name": "Корпоративный партнер"
+  },
+  {
+    "id": "911",
+    "url": "wss://server-911.2ipcore.com:8002/ws",
+    "city": "Минск, Беларусь",
+    "name": "IPTelcom"
+  },
+  {
+    "id": "953",
+    "url": "wss://server-953.2ipcore.com:8002/ws",
+    "city": "Баку, Азербайджан",
+    "name": "BeeOnline OJSC"
+  },
+  {
+    "id": "979",
+    "url": "wss://server-979.2ipcore.com:8002/ws",
+    "city": "Кишинев, Молдова",
+    "name": "iHost"
+  },
+  {
+    "id": "986",
+    "url": "wss://server-986.2ipcore.com:8002/ws",
+    "city": "Астана, Казахстан",
+    "name": "Твой новый телеком"
+  },
+  {
+    "id": "1113",
+    "url": "wss://server-1113.2ipcore.com:8002/ws",
+    "city": "Минск, Беларусь",
+    "name": "FLYNET.BY"
+  },
+  {
+    "id": "1132",
+    "url": "wss://server-1132.2ipcore.com:8002/ws",
+    "city": "Москва, Россия",
+    "name": "Proxima Network"
+  },
+  {
+    "id": "1144",
+    "url": "wss://server-1144.2ipcore.com:8002/ws",
+    "city": "Хельсинки, Финляндия",
+    "name": "2ip.io"
+  },
+  {
+    "id": "1157",
+    "url": "wss://server-1157.2ipcore.com:8002/ws",
+    "city": "Москва, Россия",
+    "name": "Telezon"
+  },
+  {
+    "id": "1178",
+    "url": "wss://server-1178.2ipcore.com:8002/ws",
+    "city": "Москва, Россия",
+    "name": "Hosting-VDS.com Москва"
+  },
+  {
+    "id": "1182",
+    "url": "wss://server-1182.2ipcore.com:8002/ws",
+    "city": "Амстердам, Нидерланды",
+    "name": "Hosting-VDS.com Нидерланды"
+  },
+  {
+    "id": "1183",
+    "url": "wss://server-1183.2ipcore.com:8002/ws",
+    "city": "Стокгольм, Швеция",
+    "name": "Hosting-VDS.xom Швеция"
+  },
+  {
+    "id": "1184",
+    "url": "wss://server-1184.2ipcore.com:8002/ws",
+    "city": "София, Болгария",
+    "name": "Hosting-VDS.com Болгария"
+  },
+  {
+    "id": "1185",
+    "url": "wss://server-1185.2ipcore.com:8002/ws",
+    "city": "Варшава, Польша",
+    "name": "Hosting-VDS.com Польша"
+  },
+  {
+    "id": "1228",
+    "url": "wss://server-1228.2ipcore.com:8002/ws",
+    "city": "Москва, Россия",
+    "name": "T-Line"
+  },
+  {
+    "id": "1232",
+    "url": "wss://server-1232.2ipcore.com:8002/ws",
+    "city": "Таллин, Эстония",
+    "name": "WestWorld server"
+  },
+  {
+    "id": "1243",
+    "url": "wss://server-1243.2ipcore.com:8002/ws",
+    "city": "Хельсинки, Финляндия",
+    "name": "VPSPay Networks LTD"
+  },
+  {
+    "id": "1281",
+    "url": "wss://server-1281.2ipcore.com:8002/ws",
+    "city": "Никосия, Кипр",
+    "name": "HostingB2B LTD"
+  },
+  {
+    "id": "1286",
+    "url": "wss://server-1286.2ipcore.com:8002/ws",
+    "city": "Амстердам, Нидерланды",
+    "name": "HostingB2B LTD"
+  },
+  {
+    "id": "1322",
+    "url": "wss://server-1322.2ipcore.com:8002/ws",
+    "city": "Амстердам, Нидерланды",
+    "name": "kolbasiska's place"
+  },
+  {
+    "id": "1329",
+    "url": "wss://server-1329.2ipcore.com:8002/ws",
+    "city": "Сантьяго, Чили",
+    "name": "2ip.io"
+  },
+  {
+    "id": "1347",
+    "url": "wss://server-1347.2ipcore.com:8002/ws",
+    "city": "Варшава, Польша",
+    "name": "VPSPay Networks LTD"
+  },
+  {
+    "id": "1363",
+    "url": "wss://server-1363.2ipcore.com:8002/ws",
+    "city": "Москва, Россия",
+    "name": "Telecomv4 LLC"
+  },
+  {
+    "id": "1373",
+    "url": "wss://server-1373.2ipcore.com:8002/ws",
+    "city": "Москва, Россия",
+    "name": "DEL #2 (10 Gbit)"
+  },
+  {
+    "id": "1389",
+    "url": "wss://server-1389.2ipcore.com:8002/ws",
+    "city": "Лондон, Великобритания",
+    "name": "DEL"
+  },
+  {
+    "id": "1396",
+    "url": "wss://server-1396.2ipcore.com:8002/ws",
+    "city": "Баку, Азербайджан",
+    "name": "Aztelekom LLC"
+  },
+  {
+    "id": "1401",
+    "url": "wss://server-1401.2ipcore.com:8002/ws",
+    "city": "Амстердам, Нидерланды",
+    "name": "phoenix901"
+  },
+  {
+    "id": "1406",
+    "url": "wss://server-1406.2ipcore.com:8002/ws",
+    "city": "Москва, Россия",
+    "name": "phoenix901"
+  },
+  {
+    "id": "1402",
+    "url": "wss://server-1402.2ipcore.com:8002/ws",
+    "city": "Хельсинки, Финляндия",
+    "name": "Hetzner 1gbit server provided for 2ip.io by Aru Moon"
+  },
+  {
+    "id": "1419",
+    "url": "wss://server-1419.2ipcore.com:8002/ws",
+    "city": "Москва, Россия",
+    "name": "k1nsh1n - Москва"
+  },
+  {
+    "id": "1424",
+    "url": "wss://server-1424.2ipcore.com:8002/ws",
+    "city": "Амстердам, Нидерланды",
+    "name": "ExpressHost"
+  },
+  {
+    "id": "1427",
+    "url": "wss://server-1427.2ipcore.com:8002/ws",
+    "city": "Брюссель, Бельгия",
+    "name": "AniTelecom Belgium⚡  (500 Mbps)"
+  },
+  {
+    "id": "1428",
+    "url": "wss://server-1428.2ipcore.com:8002/ws",
+    "city": "Вена, Австрия",
+    "name": "Sovenok-Hacker"
+  },
+  {
+    "id": "1429",
+    "url": "wss://server-1429.2ipcore.com:8002/ws",
+    "city": "Таллин, Эстония",
+    "name": "DEL (10 Gbit)"
+  },
+  {
+    "id": "1430",
+    "url": "wss://server-1430.2ipcore.com:8002/ws",
+    "city": "Москва, Россия",
+    "name": "Avoxix"
+  },
+  {
+    "id": "1434",
+    "url": "wss://server-1434.2ipcore.com:8002/ws",
+    "city": "Амстердам, Нидерланды",
+    "name": "VPSPay Networks LTD"
+  },
+  {
+    "id": "1438",
+    "url": "wss://server-1438.2ipcore.com:8002/ws",
+    "city": "Москва, Россия",
+    "name": "FoxNet"
+  },
+  {
+    "id": "1471",
+    "url": "wss://server-1471.2ipcore.com:8002/ws",
+    "city": "Амстердам, Нидерланды",
+    "name": "DEL"
+  },
+  {
+    "id": "1479",
+    "url": "wss://server-1479.2ipcore.com:8002/ws",
+    "city": "Париж, Франция",
+    "name": "just.hosting"
+  },
+  {
+    "id": "1480",
+    "url": "wss://server-1480.2ipcore.com:8002/ws",
+    "city": "Копенгаген, Дания",
+    "name": "just.hosting"
+  },
+  {
+    "id": "1482",
+    "url": "wss://server-1482.2ipcore.com:8002/ws",
+    "city": "Гонконг, Гонконг",
+    "name": "just.hosting"
+  },
+  {
     "id": "1487",
     "url": "wss://server-1487.2ipcore.com:8002/ws",
     "city": "Токио, Япония",
     "name": "just.hosting"
   },
   {
-    "id": "1486",
-    "url": "wss://server-1486.2ipcore.com:8002/ws",
-    "city": "Чикаго, США",
-    "name": "just.hosting"
+    "id": "1493",
+    "url": "wss://server-1493.2ipcore.com:8002/ws",
+    "city": "Берлин, Германия",
+    "name": "dataforest GmbH"
+  },
+  {
+    "id": "1511",
+    "url": "wss://server-1511.2ipcore.com:8002/ws",
+    "city": "Рига, Латвия",
+    "name": "uVPN"
+  },
+  {
+    "id": "1514",
+    "url": "wss://server-1514.2ipcore.com:8002/ws",
+    "city": "Варшава, Польша",
+    "name": "uVPN"
+  },
+  {
+    "id": "1516",
+    "url": "wss://server-1516.2ipcore.com:10400/ws",
+    "city": "Хельсинки, Финляндия",
+    "name": "Server by DimaMoska"
+  },
+  {
+    "id": "1517",
+    "url": "wss://server-1517.2ipcore.com:8002/ws",
+    "city": "Хельсинки, Финляндия",
+    "name": "DEL (1 Gbit)"
+  },
+  {
+    "id": "1538",
+    "url": "wss://server-1538.2ipcore.com:8002/ws",
+    "city": "Хельсинки, Финляндия",
+    "name": "Chayka43 Server"
+  },
+  {
+    "id": "1566",
+    "url": "wss://server-1566.2ipcore.com:8002/ws",
+    "city": "Мадрид, Испания",
+    "name": "Fornex CVR'z"
+  },
+  {
+    "id": "1546",
+    "url": "wss://server-1546.2ipcore.com:8002/ws",
+    "city": "Варшава, Польша",
+    "name": "ExpressHost "
+  },
+  {
+    "id": "1551",
+    "url": "wss://server-1551.2ipcore.com:8002/ws",
+    "city": "Таллин, Эстония",
+    "name": "ExpressHost"
+  },
+  {
+    "id": "1567",
+    "url": "wss://server-1567.2ipcore.com:8002/ws",
+    "city": "Хельсинки, Финляндия",
+    "name": "DEL (10 Gbit)"
+  },
+  {
+    "id": "1570",
+    "url": "wss://server-1570.2ipcore.com:8002/ws",
+    "city": "Лондон, Великобритания",
+    "name": "Evgeny Aviatsionniy"
   }
 ]

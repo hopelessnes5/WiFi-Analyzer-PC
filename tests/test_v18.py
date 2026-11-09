@@ -60,7 +60,7 @@ class LiveServerTests(unittest.TestCase):
             b=Path(d)/'seeds.json';b.write_text(json.dumps([{'id':'100','url':'wss://server-100.2ipcore.com:8002/ws'}]))
             svc=speed_platforms.SpeedPlatforms(b,Path(d)/'none.json',fetch=lambda: (_ for _ in ()).throw(OSError('offline')))
             data=svc.get()
-            self.assertEqual((data['source'],data['count']),('fallback',1))
+            self.assertEqual((data['source'],data['count']),('snapshot',1))
             self.assertEqual(data['servers'][0]['id'],'100')
 
 

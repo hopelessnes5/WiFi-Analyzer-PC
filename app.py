@@ -33,7 +33,7 @@ WEB = ROOT / 'web'
 DATA = ROOT / 'data'
 DATA.mkdir(exist_ok=True)
 LOCK = threading.Lock()
-APP_VERSION = '1.8.0'
+APP_VERSION = '1.8.1'
 PLATFORM = 'windows' if sys.platform.startswith('win') else 'macos' if sys.platform == 'darwin' else 'linux'
 MAC_RE = re.compile(r'(?i)\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b')
 IP_RE = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b')
@@ -762,7 +762,7 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
-    server_version = 'WiFiAnalyzerPC/1.8.0'
+    server_version = 'WiFiAnalyzerPC/1.8.1'
     def log_message(self, fmt, *args):
         if not (self.path.startswith('/api/snapshot') or self.path.startswith('/api/live')):
             print('[HTTP]', fmt % args)
@@ -774,7 +774,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
-        self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' wss://*.2ipcore.com:*; base-uri 'none'; form-action 'none'")
+        self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' wss://*.2ipcore.com:* wss://speedtest-2ip.kovrov.net:8001 wss://2ip.nadym.tv:8001; base-uri 'none'; form-action 'none'")
         self.end_headers()
         self.wfile.write(body)
 
@@ -824,6 +824,18 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         # No network-wide listener; routes are reachable only from localhost.
         try:
+            if path == '/api/speed/servers/import':
+                size_text = self.headers.get('Content-Length', '')
+                try: length = int(size_text)
+                except (ValueError, TypeError): return self.send(400, {'error': 'Не указан размер файла'})
+                if not 0 < length <= speed_platforms.MAX_UPLOAD:
+                    return self.send(413, {'error': 'HTML/ZIP не должен превышать 4 МБ'})
+                filename = urllib.parse.unquote(self.headers.get('X-Import-Filename', '2ip.zip'))[:120]
+                if not filename.lower().endswith(('.zip', '.html', '.htm')):
+                    return self.send(400, {'error': 'Нужен ZIP или HTML'})
+                try: result = SPEED_PLATFORMS.import_file(self.rfile.read(length), filename)
+                except (ValueError, OSError) as exc: return self.send(400, {'error': str(exc)})
+                return self.send(200, result)
             if path == '/api/snapshot/refresh':
                 SCAN_CACHE.request_refresh()
                 return self.send(200, {'queued': True})

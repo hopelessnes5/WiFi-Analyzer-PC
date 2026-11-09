@@ -73,3 +73,12 @@
 .speed-server-heading .button svg{width:14px;height:14px}
 .speed-server-updated{font-size:10.5px;line-height:1.4;color:#a9bacd;margin:7px 0 0}
 @media(max-width:480px){.speed-server-heading{flex-wrap:wrap}.speed-server-heading .button{margin-left:auto}}
+
+/* v1.8.1: compact offline directory importer for environments that cannot fetch 2ip.io */
+.speed-server-heading{flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.speed-server-heading>label:first-child{margin-right:auto}
+.speed-import-label{display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;white-space:nowrap}
+.speed-import-label svg{width:14px;height:14px}
+.speed-hidden-upload{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.speed-import-label:focus-within{outline:2px solid #f5d48a;outline-offset:3px}
+@media(max-width:490px){.speed-server-heading>label:first-child{flex-basis:100%}.speed-server-heading .button,.speed-import-label{margin:0;font-size:10px}}

@@ -627,8 +627,9 @@ async function load2ipServers(force=false){
   try {
     const result=await api('/api/speed/servers'+(force?'?refresh=1':''),{timeout:16000});
     const platforms=Array.isArray(result.servers)?result.servers:[];
-    const allowed=/^wss:\/\/server-(\d+)\.2ipcore\.com:(8001|8002)\/ws$/i;
-    state.speedServers=platforms.filter(s=>typeof s.url==='string'&&allowed.test(s.url)&&String(s.id)===allowed.exec(s.url)[1]);
+    const allowed=/^wss:\/\/server-(\d+)\.2ipcore\.com:(\d{2,5})\/ws$/i;
+    const partner={'520':'wss://speedtest-2ip.kovrov.net:8001/ws','695':'wss://2ip.nadym.tv:8001/ws'};
+    state.speedServers=platforms.filter(s=>{if(typeof s.url!=='string')return false;const m=allowed.exec(s.url);return (m&&String(s.id)===m[1]&&Number(m[2])>=1024&&Number(m[2])<=65535)||partner[String(s.id)]===s.url;});
     state.speedServers.sort((a,b)=>String(a.city).localeCompare(String(b.city),'ru'));
     if(!state.speedServers.length)throw Error('Список доступных площадок пуст');
     state.speedServersMeta=result;
@@ -638,9 +639,9 @@ async function load2ipServers(force=false){
     const selection=existing&&state.speedServers.some(s=>s.id===existing)?existing:state.speedServers[0].id;
     select.value=selection;
     if(!twoIpTest?.running && selection!==existing) storageSet('localStorage','wifi-speed-server',selection);
-    const source={live:'С сайта 2ip.io',cache:'Из последнего успешного обновления',fallback:'Резервный список'}[result.source]||'Неизвестный источник';
+    const source={live:'С сайта 2ip.io (онлайн)',cache:'Сохранённый результат онлайн-обновления',import:'Импорт из сохранённой копии',snapshot:'Снимок страницы 2ip.io (офлайн)',fallback:'Резервный список'}[result.source]||'Неизвестный источник';
     const age=result.updated_at?' · '+dt(result.updated_at):'';
-    if(status){status.textContent=`${source} · ${state.speedServers.length} серверов${age}${result.error?' · Свежий список недоступен':''}`;status.title=result.error||'';}
+    if(status){status.textContent=`${source} · ${state.speedServers.length} серверов${age}${result.error?' · Онлайн-обновление недоступно':''}`;status.title=result.error||'';}
     if(!twoIpTest.running)$('speed-connect-label').textContent='Готово к измерению. Выберите сервер и нажмите «Начать тест».';
     if(result.error && force)toast('Не удалось обновить 2ip.io; используется сохранённый список.',true);
   }catch(e){
@@ -648,6 +649,26 @@ async function load2ipServers(force=false){
     if(status)status.textContent='Ошибка обновления: '+e.message;
     if(!twoIpTest.running)$('speed-connect-label').textContent='Не удалось загрузить список серверов 2ip.io';
   }finally{state.speedServersLoading=false;if(btn)btn.disabled=false;}
+}
+async function import2ipServers(file){
+  if(!file)return;
+  if(twoIpTest.running){toast('Остановите измерение перед импортом',true);return;}
+  if(state.speedServersLoading){toast('Дождитесь завершения загрузки списка',true);return;}
+  if(file.size>4_000_000){toast('Максимальный размер ZIP/HTML — 4 МБ',true);return;}
+  const status=$('speed-server-update');
+  status.textContent='Разбираем сохранённую страницу 2ip.io…';
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),20000);
+  try{
+    const response=await fetch('/api/speed/servers/import',{method:'POST',
+      headers:{'Content-Type':'application/octet-stream','X-Import-Filename':encodeURIComponent(file.name)},
+      body:file,cache:'no-store',signal:controller.signal});
+    const result=await response.json();
+    if(!response.ok)throw Error(result.error||'Импорт не выполнен');
+    state.speedServersLastCheck=0;
+    await load2ipServers();
+    toast(`Импортировано ${result.count} площадок из копии 2ip.io`);
+  }catch(err){status.textContent='Ошибка импорта: '+err.message;toast('Импорт серверов: '+err.message,true);}
+  finally{clearTimeout(timer);$('speed-import-file').value='';}
 }
 function check2ipServer(){
   if(state.wsChecking)return;
@@ -963,6 +984,7 @@ function bindEvents(){
   $('signal-ap').addEventListener('change',e=>{state.selectedAP=e.target.value;renderSignal();});
   $('adapter-select').addEventListener('change',e=>setAdapter(e.target.value));
   $('speed-server-select').addEventListener('change',e=>storageSet('localStorage','wifi-speed-server',e.target.value));
+  $('speed-import-file').addEventListener('change',e=>import2ipServers(e.target.files?.[0]));
   $('alias-modal').addEventListener('click',e=>{if(e.target.id==='alias-modal')$('alias-modal').classList.add('hidden');});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('alias-modal').classList.add('hidden');$('sidebar').classList.remove('open');document.body.classList.remove('drawer-open');}});
 }
