@@ -6,6 +6,9 @@ page cookies, visitor IP and API keys are never saved.
 """
 import datetime
 import io
+import socket
+import ssl
+import urllib.error
 import json
 from pathlib import Path
 import re
@@ -101,90 +104,210 @@ def parse_import(raw, filename):
 
 
 class SpeedPlatforms:
-    def __init__(self,bundled_file,cache_file,fetch=None,clock=None):
-        self.bundled_file=Path(bundled_file)
-        self.cache_file=Path(cache_file)
-        self.fetch=fetch or self._fetch
-        self.clock=clock or time.time
-        self.lock=threading.Lock()
-        self.live=None
-        self.live_source='live'
-        self.last_attempt=0
-        self.last_success=None
-        self.error=None
+    """Server directory with readable, persistent diagnostics for each online attempt."""
+    def __init__(self, bundled_file, cache_file, fetch=None, clock=None, log_file=None):
+        self.bundled_file = Path(bundled_file)
+        self.cache_file = Path(cache_file)
+        self.log_file = Path(log_file) if log_file else self.cache_file.with_name('speed_servers.log')
+        self.fetch = fetch or self._fetch
+        self.clock = clock or time.time
+        self.lock = threading.Lock()
+        self.live = None
+        self.live_source = 'live'
+        self.last_attempt = 0
+        self.last_success = None
+        self.error = None
+        self.last_diagnostic = None
+        self._http_info = {}
 
-    @staticmethod
-    def _fetch():
-        req=urllib.request.Request(SPEED_PAGE,headers={
-            'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
-            'Accept':'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'Accept-Language':'ru-RU,ru;q=0.9,en;q=0.8'})
-        with urllib.request.urlopen(req,timeout=10) as response:
-            if response.geturl().split('?')[0]!=SPEED_PAGE:
+    def _fetch(self):
+        req = urllib.request.Request(SPEED_PAGE, headers={
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'ru-RU,ru;q=0.9,en;q=0.8'})
+        with urllib.request.urlopen(req, timeout=10) as response:
+            self._http_info['http_status'] = response.getcode()
+            self._http_info['proxy_configured'] = bool(urllib.request.getproxies().get('https'))
+            self._http_info['content_type'] = response.headers.get('Content-Type', '')[:100]
+            self._http_info['redirected'] = response.geturl().split('?')[0] != SPEED_PAGE
+            if self._http_info['redirected']:
                 raise ValueError('Сайт 2ip.io перенаправил запрос на другую страницу')
-            data=response.read(MAX_PAGE+1)
-            if len(data)>MAX_PAGE: raise ValueError('Страница 2ip.io превышает 2 МБ')
-            return data.decode('utf-8','replace')
+            data = response.read(MAX_PAGE + 1)
+            self._http_info['bytes_received'] = len(data)
+            if len(data) > MAX_PAGE:
+                raise ValueError('Страница 2ip.io превышает 2 МБ')
+            return data.decode('utf-8', 'replace')
 
     def _disk(self):
         try:
-            value=json.loads(self.cache_file.read_text(encoding='utf-8'))
-            servers=validate(value.get('servers'))
+            value = json.loads(self.cache_file.read_text(encoding='utf-8'))
+            servers = validate(value.get('servers'))
             if servers:
-                source=value.get('source')
-                return servers,value.get('updated_at'),source if source in ('import','live') else 'cache'
-        except (OSError, ValueError, TypeError, AttributeError): pass
-        return None,None,None
+                source = value.get('source')
+                return servers, value.get('updated_at'), source if source in ('import', 'live') else 'cache'
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+        return None, None, None
 
     def _bundled(self):
-        try:return validate(json.loads(self.bundled_file.read_text(encoding='utf-8')))
-        except (OSError,ValueError):return []
-
-    def _result(self,servers,source,updated_at):
-        return {'servers':servers,'source':source,'updated_at':updated_at,
-                'count':len(servers),'error':self.error,'ttl_seconds':TTL}
-
-    def _save(self,servers,source,when):
         try:
-            self.cache_file.parent.mkdir(exist_ok=True,parents=True)
-            tmp=self.cache_file.with_suffix('.tmp')
-            tmp.write_text(json.dumps({'updated_at':when,'source':source,'servers':servers},ensure_ascii=False),encoding='utf-8')
-            tmp.replace(self.cache_file)
-        except OSError: pass
+            return validate(json.loads(self.bundled_file.read_text(encoding='utf-8')))
+        except (OSError, ValueError):
+            return []
 
-    def import_file(self,raw,filename):
-        # Parse before acquiring lock; no incomplete/invalid import can replace cache.
-        servers=parse_import(raw,filename)
-        with self.lock:
-            now=self.clock()
-            stamp=datetime.datetime.fromtimestamp(now,datetime.timezone.utc).isoformat()
-            self.live=servers
-            self.live_source='import'
-            self.last_attempt=now
-            self.last_success=stamp
-            self.error=None
-            self._save(servers,'import',stamp)
-            return self._result(servers,'import',stamp)
+    @staticmethod
+    def _stamp(ts):
+        return datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).isoformat()
 
-    def get(self,force=False):
+    @staticmethod
+    def _classify(exc, stage):
+        message = str(exc)
+        reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+        cause_text = str(reason)
+        # Only diagnostic text from our fixed 2ip.io fetch is stored. Still redact
+        # potential credentials embedded in proxy errors before saving or returning.
+        scrub = lambda text: re.sub(r'(?i)(password|token|stok|api[_-]?key|key)\s*[:=]\s*[^\s,;]+', r'\1=[REDACTED]',
+                         re.sub(r'(https?://)[^\s/@]+@', r'\1[REDACTED]@', text))[:250]
+        if isinstance(exc, urllib.error.HTTPError):
+            code = 'HTTP_ERROR'
+            hint = 'Сайт вернул HTTP ' + str(exc.code) + '. Возможны блокировка автоматических запросов или временный сбой 2ip.io.'
+        elif isinstance(reason, (socket.gaierror,)) or any(x in cause_text.lower() for x in ('getaddrinfo', 'name resolution', 'name or service not known', 'no such host', 'dns failure')):
+            code = 'DNS_ERROR'
+            hint = 'Windows/Python не смог разрешить имя 2ip.io. Проверьте DNS и настройки прокси.'
+        elif isinstance(reason, (ssl.SSLError, ssl.SSLCertVerificationError)) or any(x in cause_text.lower() for x in ('certificate_verify_failed', 'ssl:', 'tls:')):
+            code = 'TLS_ERROR'
+            hint = 'Ошибка HTTPS/TLS. Проверьте системные сертификаты, время ПК и антивирусный HTTPS-фильтр.'
+        elif isinstance(reason, (TimeoutError, socket.timeout)) or any(x in cause_text.lower() for x in ('timed out', 'timeout')):
+            code = 'TIMEOUT'
+            hint = 'Запрос не завершился за 10 секунд. Возможны проблемы соединения, прокси или блокировка 2ip.io.'
+        elif stage == 'parse':
+            code = 'PARSE_ERROR'
+            hint = 'Сайт ответил, но HTML не содержит ожидаемый каталог IP2.platforms/mapMarkers: возможно изменилась разметка или получена страница проверки.'
+        elif isinstance(exc, ValueError):
+            code = 'RESPONSE_ERROR'
+            hint = 'Ответ сайта не прошёл проверку (редирект, размер или формат).'
+        elif isinstance(exc, (OSError, urllib.error.URLError)):
+            code = 'NETWORK_ERROR'
+            hint = 'Ошибка транспортного соединения. Проверьте доступ Python к HTTPS и настройки прокси/фаервола.'
+        else:
+            code = 'UNKNOWN_ERROR'
+            hint = 'Неожиданная ошибка. Сохраните диагностический журнал для анализа.'
+        return code, type(exc).__name__, scrub(message), hint
+
+    def _record(self, entry):
+        self.last_diagnostic = entry
+        if entry.get('operation') == 'online-refresh':
+            print('[2ip] {timestamp} {status} {stage} {code} {message}'.format(
+                timestamp=entry.get('timestamp', ''), status=entry.get('status', ''),
+                stage=entry.get('stage', ''), code=entry.get('error_code', ''),
+                message=entry.get('error_message', '')), flush=True)
+        try:
+            self.log_file.parent.mkdir(parents=True, exist_ok=True)
+            # Keep the log small. Rotation is not security-critical; failures do not
+            # interfere with the current server list or its fallback.
+            if self.log_file.exists() and self.log_file.stat().st_size > 240_000:
+                self.log_file.replace(self.log_file.with_suffix('.log.1'))
+            with self.log_file.open('a', encoding='utf-8') as file:
+                file.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + '\n')
+        except OSError:
+            pass
+
+    def diagnostics(self):
         with self.lock:
-            now=self.clock()
-            if self.live is not None and not force and now-self.last_attempt<TTL:
-                return self._result(self.live,self.live_source,self.last_success)
-            if self.live is None and not force and self.last_attempt and now-self.last_attempt<90:
-                cached,ts,src=self._disk()
-                return self._result(cached or self._bundled(),src if cached else 'snapshot',ts)
-            self.last_attempt=now
+            records = []
             try:
-                servers=parse_page(self.fetch())
-                self.live=servers
-                self.live_source='live'
-                self.last_success=datetime.datetime.fromtimestamp(now,datetime.timezone.utc).isoformat()
-                self.error=None
-                self._save(servers,'live',self.last_success)
-                return self._result(servers,'live',self.last_success)
+                # Never serve arbitrary files or unbounded logs from the localhost API.
+                for raw in self.log_file.read_text(encoding='utf-8').splitlines()[-30:]:
+                    try:
+                        obj = json.loads(raw)
+                        if isinstance(obj, dict): records.append(obj)
+                    except ValueError:
+                        continue
+            except OSError:
+                pass
+            return {'log_file': 'data/speed_servers.log', 'entries': records,
+                    'last_attempt': self.last_diagnostic, 'count': len(records)}
+
+    def _result(self, servers, source, updated_at):
+        return {'servers': servers, 'source': source, 'updated_at': updated_at,
+                'count': len(servers), 'error': self.error, 'ttl_seconds': TTL,
+                'diagnostic': self.last_diagnostic, 'log_file': 'data/speed_servers.log'}
+
+    def _save(self, servers, source, when):
+        try:
+            self.cache_file.parent.mkdir(exist_ok=True, parents=True)
+            tmp = self.cache_file.with_suffix('.tmp')
+            tmp.write_text(json.dumps({'updated_at': when, 'source': source,
+                                       'servers': servers}, ensure_ascii=False), encoding='utf-8')
+            tmp.replace(self.cache_file)
+        except OSError:
+            pass
+
+    def import_file(self, raw, filename):
+        # Parse before acquiring the main lock, never replace good data on failure.
+        started = time.monotonic()
+        try:
+            servers = parse_import(raw, filename)
+        except (ValueError, OSError) as exc:
+            code, kind, message, hint = self._classify(exc, 'parse')
+            with self.lock:
+                self._record({'timestamp': self._stamp(self.clock()), 'operation': 'import',
+                              'status': 'failed', 'stage': 'parse', 'error_code': code,
+                              'exception_type': kind, 'error_message': message, 'hint': hint,
+                              'duration_ms': round((time.monotonic() - started)*1000)})
+            raise
+        with self.lock:
+            now = self.clock()
+            stamp = self._stamp(now)
+            self.live = servers
+            self.live_source = 'import'
+            self.last_attempt = now
+            self.last_success = stamp
+            self.error = None
+            self._save(servers, 'import', stamp)
+            self._record({'timestamp': stamp, 'operation': 'import', 'status': 'success',
+                          'stage': 'complete', 'server_count': len(servers),
+                          'duration_ms': round((time.monotonic()-started)*1000)})
+            return self._result(servers, 'import', stamp)
+
+    def get(self, force=False):
+        with self.lock:
+            now = self.clock()
+            if self.live is not None and not force and now-self.last_attempt < TTL:
+                return self._result(self.live, self.live_source, self.last_success)
+            if self.live is None and not force and self.last_attempt and now-self.last_attempt < 90:
+                cached, ts, src = self._disk()
+                return self._result(cached or self._bundled(), src if cached else 'snapshot', ts)
+            self.last_attempt = now
+            started = time.monotonic()
+            stage = 'fetch'
+            self._http_info = {'proxy_configured': bool(urllib.request.getproxies().get('https'))}
+            entry = {'timestamp': self._stamp(now), 'operation': 'online-refresh',
+                     'endpoint': SPEED_PAGE, 'method': 'GET'}
+            try:
+                page = self.fetch()
+                stage = 'parse'
+                servers = parse_page(page)
+                self.live = servers
+                self.live_source = 'live'
+                self.last_success = self._stamp(now)
+                self.error = None
+                self._save(servers, 'live', self.last_success)
+                self._record({**entry, **self._http_info, 'status': 'success',
+                              'stage': 'complete', 'server_count': len(servers),
+                              'duration_ms': round((time.monotonic() - started)*1000)})
+                return self._result(servers, 'live', self.last_success)
             except Exception as exc:
-                self.error=str(exc)[:200]
-                cached,ts,src=self._disk()
-                return self._result(cached or self._bundled(),
-                                    ('import' if src=='import' else 'cache') if cached else 'snapshot',ts)
+                code, kind, message, hint = self._classify(exc, stage)
+                if isinstance(exc, urllib.error.HTTPError):
+                    self._http_info['http_status'] = exc.code
+                self.error = message
+                cached, ts, src = self._disk()
+                fallback = ('import' if src == 'import' else 'cache') if cached else 'snapshot'
+                servers = cached or self._bundled()
+                self._record({**entry, **self._http_info, 'status': 'failed',
+                              'stage': stage, 'error_code': code, 'exception_type': kind,
+                              'error_message': message, 'hint': hint,
+                              'duration_ms': round((time.monotonic() - started)*1000),
+                              'fallback_source': fallback, 'fallback_servers': len(servers)})
+                return self._result(servers, fallback, ts)

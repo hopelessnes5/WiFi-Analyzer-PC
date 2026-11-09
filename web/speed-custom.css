@@ -82,3 +82,14 @@
 .speed-hidden-upload{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 .speed-import-label:focus-within{outline:2px solid #f5d48a;outline-offset:3px}
 @media(max-width:490px){.speed-server-heading>label:first-child{flex-basis:100%}.speed-server-heading .button,.speed-import-label{margin:0;font-size:10px}}
+
+/* v1.8.2: compact, visible and copyable diagnostics; no extra page scrolling. */
+.speed-update-error{font-size:11px;color:#ffd6ce;background:#4d292d;border:1px solid #85505a;border-radius:10px;padding:9px 11px;margin:8px 0 0;line-height:1.45;overflow-wrap:anywhere}
+.speed-update-error[hidden]{display:none}
+.speed-diagnostics{border-top:1px solid var(--outline,#344251);margin:8px 0 0;padding-top:6px;font-size:11px;color:#a9bacd}
+.speed-diagnostics summary{cursor:pointer;width:fit-content;padding:6px 2px;color:var(--on-surface,#e7ebf3);font-size:11px;font-weight:650}
+.speed-diagnostics summary:focus-visible{outline:2px solid #f5d48a;outline-offset:3px}
+.speed-diagnostics-toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.speed-diagnostics-toolbar span{margin-right:auto;font-size:10px;opacity:.85;overflow-wrap:anywhere}
+.speed-diagnostics-toolbar .button{min-height:28px;padding:3px 9px;font-size:10px}
+.speed-diagnostics pre{white-space:pre-wrap;overflow:auto;max-height:210px;margin:0;background:#101923;border:1px solid #36475a;padding:10px;border-radius:10px;color:#d5e0eb;font:11px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}

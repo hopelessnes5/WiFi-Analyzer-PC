@@ -33,7 +33,7 @@ WEB = ROOT / 'web'
 DATA = ROOT / 'data'
 DATA.mkdir(exist_ok=True)
 LOCK = threading.Lock()
-APP_VERSION = '1.8.1'
+APP_VERSION = '1.8.2'
 PLATFORM = 'windows' if sys.platform.startswith('win') else 'macos' if sys.platform == 'darwin' else 'linux'
 MAC_RE = re.compile(r'(?i)\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b')
 IP_RE = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b')
@@ -762,7 +762,7 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
-    server_version = 'WiFiAnalyzerPC/1.8.1'
+    server_version = 'WiFiAnalyzerPC/1.8.2'
     def log_message(self, fmt, *args):
         if not (self.path.startswith('/api/snapshot') or self.path.startswith('/api/live')):
             print('[HTTP]', fmt % args)
@@ -784,6 +784,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == '/api/snapshot': return self.send(200, SCAN_CACHE.get())
             if path == '/api/live': return self.send(200, live_signal(SCAN_CACHE.adapter_id))
+            if path == '/api/speed/servers/diagnostics':
+                return self.send(200, SPEED_PLATFORMS.diagnostics())
             if path == '/api/speed/servers':
                 refresh = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get('refresh', ['0'])[0] == '1'
                 return self.send(200, SPEED_PLATFORMS.get(force=refresh))
