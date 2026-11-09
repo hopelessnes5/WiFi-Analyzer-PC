@@ -41,16 +41,6 @@ const fmt = (v, suffix='') => v == null || !Number.isFinite(+v) ? '—' : `${Num
 const dt = (v) => { try{return new Date(v).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});}catch{return '—';} };
 const timeOnly = (v) => {try{return new Date(v).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}catch{return '—';}};
 const ROUTER_ADAPTER='router:miwifi';
-// Opt in only on the canonical GitHub Pages project URL. Other hosts retain
-// same-origin API requests exactly as in the desktop/local deployment.
-const GITHUB_PAGES_ORIGIN='https://hopelessnes5.github.io';
-const GITHUB_PAGES_PATH='/WiFi-Analyzer-PC/';
-const isGitHubPages=location.origin===GITHUB_PAGES_ORIGIN&&(
-  location.pathname===GITHUB_PAGES_PATH||location.pathname===`${GITHUB_PAGES_PATH}index.html`
-);
-const API_BASE=isGitHubPages?'http://127.0.0.1:8765':'';
-const apiUrl=(path)=>`${API_BASE}${path}`;
-const localApiHint='Локальный сервер не отвечает. Запустите WiFi Analyzer PC с параметром --allow-github-pages и оставьте его запущенным, затем обновите страницу.';
 const isRouterSource=()=>state.settings.adapter_id===ROUTER_ADAPTER;
 const PAGES = {overview:'Обзор',networks:'Wi-Fi сети',channels:'Анализ каналов',signal:'История сигнала',devices:'Устройства в сети',diagnostics:'Диагностика',speed:'Тест скорости',router:'Роутер MiWiFi',settings:'Настройки'};
 const state = {
@@ -65,13 +55,10 @@ const state = {
 async function api(path, opts={}) {
   const controller=new AbortController(); const timeout=setTimeout(()=>controller.abort(),opts.timeout||35000);
   try {
-    const response=await fetch(apiUrl(path), {method:opts.method||'GET',headers:opts.data?{'Content-Type':'application/json'}:{},body:opts.data?JSON.stringify(opts.data):undefined,signal:controller.signal,cache:'no-store',...(isGitHubPages?{targetAddressSpace:'loopback'}:{})});
+    const response=await fetch(path, {method:opts.method||'GET',headers:opts.data?{'Content-Type':'application/json'}:{},body:opts.data?JSON.stringify(opts.data):undefined,signal:controller.signal,cache:'no-store'});
     let data=await response.json();
     if(!response.ok) throw Error(data.error || `Ошибка HTTP ${response.status}`);
     return data;
-  } catch(e) {
-    if(isGitHubPages && (e instanceof TypeError || e.name==='AbortError'))throw Error(localApiHint);
-    throw e;
   } finally {clearTimeout(timeout);}
 }
 function toast(message, failure=false) {
@@ -454,13 +441,13 @@ async function importMiHomeDB(){
   btn.disabled=true;btn.textContent='Импортируется…';
   const status=$('mihome-db-status');status.textContent=`Проверяем ${file.name} · ${(file.size/1048576).toFixed(1)} МиБ…`;
   try{
-    const response=await fetch(apiUrl('/api/device-db/import'),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file,cache:'no-store',...(isGitHubPages?{targetAddressSpace:'loopback'}:{})});
+    const response=await fetch('/api/device-db/import',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file,cache:'no-store'});
     const data=await response.json();
     if(!response.ok)throw Error(data.error||`HTTP ${response.status}`);
     state.deviceCatalog=data;renderMiHomeStatus();
     toast('Каталог моделей Mi Home подключён');
     if(state.deviceData)await deviceRefresh(false);
-  }catch(e){const message=isGitHubPages&&(e instanceof TypeError||e.name==='AbortError')?localApiHint:e.message;status.textContent='Импорт не выполнен: '+message;toast(message,true);}
+  }catch(e){status.textContent='Импорт не выполнен: '+e.message;toast(e.message,true);}
   finally{btn.disabled=false;btn.textContent='Подключить файл';}
 }
 async function toggleMiHomeDB(){

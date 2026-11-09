@@ -1,5 +1,5 @@
 @echo off
-rem Opens only the offline mock preview in docs; see docs\PAGES.md for the real web UI.
+rem Opens the offline mock preview in docs.
 setlocal
 set "PREVIEW=%~dp0docs\preview.html"
 
