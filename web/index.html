@@ -11,6 +11,7 @@
 <link href="/router.css" rel="stylesheet"/>
 <link href="/original.css" rel="stylesheet"/>
 <link href="/material.css" rel="stylesheet"/><link href="/speed-custom.css" rel="stylesheet"/>
+<script defer="" src="/qrcode.js"></script>
 <script defer="" src="/app.js"></script>
 
 
@@ -45,12 +46,12 @@
 <main class="main-content" id="main-dashboard">
 <header class="topbar">
 <div class="topbar-left"><button class="icon-btn menu-btn" data-action="toggle-menu" title="Меню"><span data-icon="menu"></span></button><div class="breadcrumb">WiFi Analyzer <span>/</span> <span id="breadcrumb-current">График каналов</span></div></div>
-<div class="topbar-right"><label class="adapter-top" for="adapter-select">Источник Wi-Fi <select aria-label="Источник для сканирования" class="select" id="adapter-select"><option value="">Все адаптеры (авто)</option></select></label><span class="live-label"><span class="live-dot"></span> LIVE</span><span aria-live="off" class="live-rssi" id="live-rssi">— dBm</span><span class="scan-progress" id="scan-progress">Сканирование…</span><div class="vertical-divider"></div><span class="last-scan" id="last-scan">Ожидание сканирования</span><button class="button button-secondary button-sm" data-action="scan" id="scan-now"><span data-icon="refresh"></span><span>Сканировать</span></button></div>
+<div class="topbar-right"><label class="adapter-top" for="adapter-select">Сетевой адаптер <select aria-label="Источник для сканирования" class="select" id="adapter-select"><option value="">Все адаптеры (авто)</option></select></label><span class="live-label"><span class="live-dot"></span> LIVE</span><span aria-live="off" class="live-rssi" id="live-rssi">— dBm</span><span class="scan-progress" id="scan-progress">Сканирование…</span><div class="vertical-divider"></div><span class="last-scan" id="last-scan">Ожидание сканирования</span><button class="button button-secondary button-sm" data-action="scan" id="scan-now"><span data-icon="refresh"></span><span>Сканировать</span></button></div>
 </header>
 <div class="page-body">
 <div aria-label="Состояние Wi-Fi в реальном времени" class="telemetry">
 <div class="telemetry-cell"><label>СОЕДИНЕНИЕ</label><strong id="ctx-connect">Получение данных…</strong></div>
-<div class="telemetry-cell"><label>ИСТОЧНИК ДАННЫХ</label><strong id="ctx-adapter" title="Выбранный Wi-Fi-адаптер">Автоматический выбор</strong></div>
+<div class="telemetry-cell"><label>ИСТОЧНИК ДАННЫХ</label><strong id="ctx-adapter" title="Выбранный сетевой адаптер">Автоматический выбор</strong></div>
 <div class="telemetry-cell"><label>ШЛЮЗ / РОУТЕР</label><strong id="ctx-gateway">—</strong></div>
 <div class="telemetry-cell"><label>ТОЧЕК ДОСТУПА</label><strong id="ctx-networks">—</strong></div>
 </div>
@@ -186,10 +187,24 @@
 <div class="settings-grid">
 <div class="panel">
 <div class="panel-heading"><div><div class="eyebrow">СКАНИРОВАНИЕ</div><h2>Мониторинг</h2></div></div>
-<div class="setting-row"><div><h3>Wi-Fi-адаптер</h3><p>Источник сканирования и маршрута к роутеру. Можно выбрать конкретное устройство.</p></div><select class="select" id="setting-adapter"><option value="">Все адаптеры (авто)</option></select></div>
+<div class="setting-row"><div><h3>Сетевой адаптер</h3><p>Источник для сканирования Wi-Fi и сведения о текущем подключении (Wi-Fi или LAN). Нужен только конкретное устройство.</p></div><select class="select" id="setting-adapter"><option value="">Все адаптеры (авто)</option></select></div>
 <div class="setting-row"><div><h3>Интервал обновления</h3><p>Период полного сканирования. Показания подключённой сети проверяются каждую секунду.</p></div><select class="select" id="setting-interval"><option value="2">2 сек.</option><option value="4">4 сек.</option><option value="5">5 сек.</option><option value="10">10 сек.</option><option value="15">15 сек.</option><option value="30">30 сек.</option><option value="60">60 сек.</option></select></div>
 <div class="setting-row"><div><h3>Минимальный уровень сигнала</h3><p>Слабые точки доступа будут скрыты из таблиц.</p></div><select class="select" id="setting-signal"><option value="-100">Все сети</option><option value="-90">−90 dBm</option><option value="-80">−80 dBm</option><option value="-70">−70 dBm</option><option value="-60">−60 dBm</option></select></div>
 <div class="setting-row"><div><h3>Показывать скрытые SSID</h3><p>Точки доступа без опубликованного имени.</p></div><label class="switch"><input checked="" id="setting-hidden" type="checkbox"/><span></span></label></div>
+</div>
+<div class="panel lan-qr-panel">
+<div class="panel-heading"><div><div class="eyebrow">МОБИЛЬНЫЙ ДОСТУП</div><h2>Открыть с телефона</h2></div><span class="mihome-db-chip" id="lan-qr-chip">LAN выключен</span></div>
+<p class="small-muted" id="lan-qr-hint">Запустите программу через <code>start-lan.bat</code> (или <code>python app.py --lan</code>), чтобы получить ссылку для смартфона.</p>
+<div class="lan-qr-body hidden" id="lan-qr-body">
+  <div class="lan-qr-image" id="lan-qr-image" aria-label="QR-код со ссылкой на интерфейс"></div>
+  <div class="lan-qr-info">
+    <label class="small-muted" for="lan-qr-select">Адрес ПК в локальной сети</label>
+    <select class="select" id="lan-qr-select" aria-label="Выбрать LAN-адрес"></select>
+    <label class="small-muted" for="lan-qr-url">Ссылка с токеном доступа</label>
+    <div class="lan-qr-url"><input class="modal-input" id="lan-qr-url" readonly=""/><button class="button button-secondary button-sm" data-action="lan-copy" type="button" id="lan-qr-copy">Копировать</button></div>
+    <p class="small-muted">Наведите камеру телефона на QR-код — страница откроется вместе с токеном. Не показывайте код посторонним: он даёт доступ к командам роутера.</p>
+  </div>
+</div>
 </div>
 <div class="panel">
 <div class="panel-heading"><div><div class="eyebrow">ИМЕНА СЕТЕЙ</div><h2>Псевдонимы SSID</h2></div><button class="text-link" data-action="alias-add">Добавить <span data-icon="plus"></span></button></div>

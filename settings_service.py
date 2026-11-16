@@ -45,7 +45,7 @@ class SettingsService:
         if adapter_id is not None:
             if (not isinstance(adapter_id, str) or len(adapter_id) > 100
                     or not valid_adapter(adapter_id)):
-                raise ValueError('Выбранный Wi-Fi-адаптер не найден')
+                raise ValueError('Выбранный сетевой адаптер не найден')
         try:
             refresh_seconds = max(2, min(60, int(payload.get('refresh_seconds', 4))))
             min_signal = max(-100, min(-30, int(payload.get('min_signal', -100))))

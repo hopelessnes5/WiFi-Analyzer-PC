@@ -34,7 +34,7 @@ class SettingsServiceTests(unittest.TestCase):
             ({'aliases': {str(i): i for i in range(301)}}, lambda _: True,
              'Неверный формат псевдонимов'),
             ({'adapter_id': 'missing'}, lambda _: False,
-             'Выбранный Wi-Fi-адаптер не найден'),
+             'Выбранный сетевой адаптер не найден'),
             ({'refresh_seconds': 'not a number'}, lambda _: True,
              'Неверное числовое значение настроек'),
             ([], lambda _: True, 'Ожидается JSON-объект'),

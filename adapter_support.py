@@ -36,6 +36,7 @@ def ps_inventory(command):
               "$p=Get-NetIPConfiguration -InterfaceIndex $_.ifIndex; "
               "[pscustomobject]@{id=$_.InterfaceGuid.ToString();name=$_.Name;"
               "description=$_.InterfaceDescription;status=[string]$_.Status;"
+               "virtual=[bool]$_.Virtual;"
               "ip=(@($p.IPv4Address|Select-Object -First 1 -ExpandProperty IPv4Address)[0]);"
               "gateway=(@($p.IPv4DefaultGateway|Select-Object -First 1 -ExpandProperty NextHop)[0])} "
               "}) | ConvertTo-Json -Compress -Depth 3")
@@ -63,33 +64,69 @@ def windows_inventory(command):
         return list(entries)
 
 
+def _adapter_kind(details):
+    text = ' '.join(str(details.get(k) or '') for k in ('name', 'description', 'interface_name')).lower()
+    if any(x in text for x in ('wi-fi', 'wifi', 'wireless', '802.11', 'wlan', 'беспровод')):
+        return 'wifi'
+    if any(x in text for x in ('ethernet', 'gigabit', 'fast ethernet', 'lan', 'realtek', 'intel(r) ethernet', 'ethernet controller')):
+        return 'ethernet'
+    return 'other'
+
+
 def list_adapters(command):
     if PLATFORM == 'windows':
-        native = native_wifi.list_interfaces()
-        meta = {normalize_guid(v['id']): v for v in windows_inventory(command)}
-        result = []
-        for item in native:
-            guid = normalize_guid(item['id'])
+        native = {normalize_guid(n['id']): n for n in native_wifi.list_interfaces()}
+        meta = {normalize_guid(m.get('id')): m for m in windows_inventory(command)}
+        # Wi-Fi first in driver enumeration order, then physical Ethernet/LAN.
+        order = list(native) + [g for g in meta if g not in native]
+        result, seen = [], set()
+        for guid in order:
+            if not guid or guid in seen:
+                continue
             details = meta.get(guid, {})
-            # Get-NetAdapter.Name is a *user-set connection alias*, e.g.
-            # "Беспроводная сеть". InterfaceDescription identifies the
-            # actual device/driver, e.g. "Intel(R) Dual Band Wireless-AC 8260".
+            nitem = native.get(guid, {})
             hardware = (details.get('description') or '').strip()
             interface_name = (details.get('name') or '').strip()
-            native_description = (item.get('description') or '').strip()
-            result.append({**item,
-                           'id': guid,
-                           'name': hardware or native_description or interface_name or guid,
-                           'description': hardware or native_description or guid,
-                           'interface_name': interface_name or native_description or hardware,
-                           'ip': details.get('ip'),
-                           'gateway': details.get('gateway')})
+            native_description = (nitem.get('description') or '').strip()
+            low = (hardware + ' ' + native_description + ' ' + interface_name).lower()
+            # Only real network hardware: drop virtual miniports, tunnel/debug
+            # interfaces, Wi-Fi Direct virtual copies and Bluetooth PAN.
+            skip = details.get('virtual') or any(x in low for x in (
+                'wan miniport', 'virtual', 'tunneling', '6to4', 'ip-https',
+                'kernel debug', 'bluetooth', 'wi-fi direct'))
+            if skip:
+                continue
+            seen.add(guid)
+            status_raw = str(details.get('status') or nitem.get('state') or '').lower()
+            state = 'connected' if ('up' in status_raw or 'connected' in status_raw) else (
+                'disconnected' if status_raw else nitem.get('state', 'unknown'))
+            kind = 'wifi' if guid in native else _adapter_kind({'name': interface_name, 'description': hardware})
+            # Show only physical Wi-Fi or Ethernet/LAN adapters.
+            if kind == 'other':
+                continue
+            item = {
+                'id': guid,
+                'name': hardware or native_description or interface_name or guid,
+                'description': hardware or native_description or guid,
+                'interface_name': interface_name or native_description or hardware,
+                'state': state,
+                'kind': kind,
+                'ip': details.get('ip'),
+                'gateway': details.get('gateway'),
+            }
+            result.append(item)
+        # Fallback: if PowerShell inventory unavailable, keep native Wi-Fi list.
+        if not result:
+            for item in native.values():
+                guid = normalize_guid(item['id'])
+                result.append({**item, 'id': guid, 'name': item.get('description') or item.get('name') or guid,
+                               'description': item.get('description') or guid, 'interface_name': item.get('name') or guid,
+                               'kind': 'wifi', 'ip': None, 'gateway': None})
         return result
     if PLATFORM == 'linux':
         raw, _ = command(['nmcli', '-t', '-f', 'DEVICE,TYPE,STATE,CONNECTION', 'device', 'status'], timeout=8)
         result = []
         for line in raw.splitlines():
-            # Escape-aware splitting, as SSIDs may contain colons.
             parts = []; curr = ''; escaped = False
             for c in line:
                 if escaped: curr += c; escaped = False
@@ -97,18 +134,23 @@ def list_adapters(command):
                 elif c == ':': parts.append(curr); curr = ''
                 else: curr += c
             parts.append(curr)
-            if len(parts) >= 3 and parts[1] == 'wifi':
+            if len(parts) >= 3 and parts[1] in ('wifi', 'ethernet'):
+                kind = 'wifi' if parts[1] == 'wifi' else 'ethernet'
                 result.append({'id':parts[0],'name':parts[0],
                                'description':parts[3] if len(parts)>3 else '',
-                               'state':parts[2]})
+                               'state':parts[2], 'kind': kind})
         return result
     raw, _ = command(['networksetup', '-listallhardwareports'], timeout=6)
     result, port = [], None
     for line in raw.splitlines():
         if line.startswith('Hardware Port:'): port=line.split(':', 1)[-1].strip()
-        elif line.startswith('Device:') and port and ('wi-fi' in port.lower() or 'airport' in port.lower()):
+        elif line.startswith('Device:') and port:
             iface=line.split(':', 1)[-1].strip()
-            result.append({'id':iface,'name':iface,'description':port,'state':'unknown'})
+            low = port.lower()
+            if 'wi-fi' in low or 'airport' in low:
+                result.append({'id':iface,'name':iface,'description':port,'state':'unknown','kind':'wifi'})
+            elif 'ethernet' in low or 'lan' in low or 'thunderbolt' in low or 'usb' in low:
+                result.append({'id':iface,'name':iface,'description':port,'state':'unknown','kind':'ethernet'})
     return result
 
 

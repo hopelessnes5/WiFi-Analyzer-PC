@@ -12,6 +12,7 @@ import tempfile
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import socket
 import subprocess
@@ -68,6 +69,21 @@ def wifi_adapters():
     return adapter_support.list_adapters(command)
 
 
+def adapter_by_id(adapter_id):
+    if not adapter_id:
+        return None
+    return next((a for a in wifi_adapters() if str(a.get('id', '')).lower() == str(adapter_id).lower()), None)
+
+
+def is_wifi_adapter(adapter_id):
+    if not adapter_id or adapter_id == ROUTER_SOURCE_ID:
+        return False if adapter_id == ROUTER_SOURCE_ID else True
+    adapter = adapter_by_id(adapter_id)
+    if not adapter:
+        return True
+    return adapter.get('kind', 'wifi') == 'wifi'
+
+
 ROUTER_SOURCE_ID = 'router:miwifi'
 
 def wifi_sources():
@@ -82,7 +98,16 @@ def selected_adapter(adapter_id=None):
     adapters = wifi_adapters()
     if adapter_id:
         return next((a for a in adapters if a['id'].lower() == adapter_id.lower()), None)
-    return next((a for a in adapters if a.get('state') == 'connected'), adapters[0] if adapters else None)
+    connected = [a for a in adapters if a.get('state') == 'connected']
+    if connected:
+        # A Wi-Fi adapter may report "connected" while only holding a 169.254.x.x
+        # APIPA address; prefer the interface that has a real default gateway.
+        routed = [a for a in connected if a.get('gateway')]
+        if routed:
+            wifi = [a for a in routed if a.get('kind') == 'wifi']
+            return wifi[0] if wifi else routed[0]
+        return connected[0]
+    return adapters[0] if adapters else None
 
 
 def adapter_addresses(adapter_id=None):
@@ -103,6 +128,17 @@ SCAN_META = threading.local()
 def windows_scan(adapter_id=None):
     """Active Native Wi-Fi RF scan; netsh is never used for Wi-Fi enumeration."""
     result = native_wifi.active_scan(adapter_id, timeout=5)
+    error = result.get('error')
+    if error:
+        if adapter_id:
+            adapter = adapter_by_id(adapter_id) or {}
+            label = adapter.get('interface_name') or adapter.get('name') or str(adapter_id)
+            error = error.replace(str(adapter_id), str(label), 1)
+        error = re.sub(r'WlanScan код (\d+)',
+                       lambda m: 'WlanScan код 0x%08X' % int(m.group(1)), error)
+        error = ('Драйвер Wi-Fi не смог выполнить сканирование: ' + error +
+                 '. Если подключение организовано через LAN, выберите источник '
+                 '«Xiaomi / Redmi MiWiFi» в списке адаптеров для сканирования эфира.')
     SCAN_META.last = {k: result.get(k) for k in ('status', 'driver_scan_completed', 'error')}
     nets = []
     for item in result['networks']:
@@ -110,7 +146,7 @@ def windows_scan(adapter_id=None):
                                 item['frequency'], security=item.get('security',''), estimated=False)
         net['adapter_id'] = item.get('adapter_id')
         nets.append(net)
-    return nets, result.get('error')
+    return nets, error
 
 
 from wifi_parsers import parse_windows_interfaces, split_nmcli
@@ -178,6 +214,19 @@ def local_ip():
         except OSError:
             return None
 
+def local_addresses():
+    """IPv4 addresses this PC can be reached at from the LAN."""
+    found = set()
+    primary = local_ip()
+    if primary: found.add(primary)
+    try:
+        found.update(socket.gethostbyname_ex(socket.gethostname())[2])
+    except OSError:
+        pass
+    for adapter in wifi_adapters():
+        if adapter.get('ip'): found.add(adapter['ip'])
+    return {ip for ip in found if ip}
+
 
 def gateway():
     if PLATFORM == 'linux':
@@ -227,11 +276,15 @@ def router_identity(gateway_ip, connected):
 def details(networks, adapter_id=None):
     connected = next((n.copy() for n in networks if n['connected']), None)
     addr = adapter_addresses(adapter_id)
+    effective_id = adapter_id or addr.get('adapter_id')
     result = {'connected': connected, 'ip': addr['ip'], 'gateway': addr['gateway'],
-              'interface': addr['interface'], 'adapter_id': addr['adapter_id'],
+              'interface': addr['interface'], 'adapter_id': addr.get('adapter_id'),
               'link_tx_mbps': None, 'link_rx_mbps': None}
+    if effective_id and not is_wifi_adapter(effective_id):
+        result.update(router_identity(result['gateway'], result['connected']))
+        return result
     if PLATFORM == 'windows':
-        link = native_wifi.current_connection(adapter_id)
+        link = native_wifi.current_connection(effective_id)
         if link:
             result['link_rx_mbps'] = link.get('link_rx_mbps')
             result['link_tx_mbps'] = link.get('link_tx_mbps')
@@ -299,11 +352,54 @@ def router_snapshot(result=None):
             'error': None, 'adapter_id': ROUTER_SOURCE_ID}
 
 
+def wired_snapshot(adapter, info, started, message=None, status='not_applicable'):
+    if message is None:
+        name = (adapter.get('name') or adapter.get('interface_name') or 'LAN')
+        message = ('Сканирование Wi‑Fi недоступно для проводного (LAN) адаптера «' + name + '». '
+                   + ('Роутер Xiaomi / Redmi подключён — выберите источник «Xiaomi / Redmi MiWiFi» в списке адаптеров, чтобы сканировать эфир через него. '
+                      if ROUTER_SESSION.status().get('connected') else
+                      'Для сканирования Wi‑Fi войдите в раздел «Роутер» и выберите источник «Xiaomi / Redmi MiWiFi» в списке адаптеров. ')
+                   + 'Показаны сведения о сетевом подключении; диагностика и устройства доступны.')
+    return {'timestamp': datetime.now(timezone.utc).isoformat(), 'platform': PLATFORM, 'version': APP_VERSION,
+            'networks': [], 'info': info, 'channel_scores': {},
+            'scan_source': 'wired', 'scan_status': status,
+            'driver_scan_completed': False,
+            'scan_ms': round((time.monotonic() - started) * 1000), 'error': message}
+
+
 def snapshot(adapter_id=None):
     if adapter_id == ROUTER_SOURCE_ID:
         return router_snapshot()
     started = time.monotonic()
+    if adapter_id:
+        effective = adapter_by_id(adapter_id)
+    else:
+        adapters = wifi_adapters()
+        if adapters and not any(a.get('kind') == 'wifi' for a in adapters):
+            effective = selected_adapter(None)
+        else:
+            effective = None
+    effective_id = (effective or {}).get('id') or adapter_id
+    if effective_id and not is_wifi_adapter(effective_id):
+        return wired_snapshot(adapter_by_id(effective_id) or {},
+                              details([], effective_id), started)
+
     nets, error = get_scan(adapter_id) if adapter_id else get_scan()
+    # On a machine with a healthy LAN route, a broken Wi-Fi radio must not
+    # mask the working connection with a raw driver error. Keep retrying the
+    # radio each cycle, but publish the LAN view until a scan succeeds.
+    if error and not adapter_id:
+        addr = adapter_addresses(None)
+        routed_id = addr.get('adapter_id')
+        if addr.get('gateway') and routed_id and not is_wifi_adapter(routed_id):
+            adapter = adapter_by_id(routed_id) or {}
+            name = adapter.get('name') or adapter.get('interface_name') or 'LAN'
+            return wired_snapshot(adapter, details([], routed_id), started,
+                                  message='Сканирование Wi-Fi этим адаптером недоступно. Используются данные проводного подключения «' + name + '». '
+                                          + ('Выберите источник «Xiaomi / Redmi MiWiFi», чтобы сканировать эфир через роутер. '
+                                             if ROUTER_SESSION.status().get('connected') else
+                                             'Для сканирования эфира войдите в раздел «Роутер» и выберите источник «Xiaomi / Redmi MiWiFi».'),
+                                  status='lan_fallback')
     info = details(nets, adapter_id)
     scan_meta = getattr(SCAN_META, 'last', {}) if PLATFORM == 'windows' else {}
     return {'timestamp': datetime.now(timezone.utc).isoformat(), 'platform': PLATFORM, 'version': APP_VERSION,
@@ -419,6 +515,20 @@ def live_signal(adapter_id=None):
     if adapter_id == ROUTER_SOURCE_ID:
         return {'timestamp': datetime.now(timezone.utc).isoformat(), 'connected': None,
                 'estimated': False, 'network_updates': [], 'source': 'router-miwifi'}
+    if adapter_id:
+        effective = adapter_by_id(adapter_id)
+        effective_id = (effective or {}).get('id') or adapter_id
+        if effective_id and not is_wifi_adapter(effective_id):
+            return {'timestamp': datetime.now(timezone.utc).isoformat(), 'connected': None,
+                    'estimated': False, 'network_updates': [], 'source': 'wired'}
+    else:
+        adapters = wifi_adapters()
+        if adapters and not any(a.get('kind') == 'wifi' for a in adapters):
+            effective = selected_adapter(None)
+            effective_id = (effective or {}).get('id')
+            if effective_id and not is_wifi_adapter(effective_id):
+                return {'timestamp': datetime.now(timezone.utc).isoformat(), 'connected': None,
+                        'estimated': False, 'network_updates': [], 'source': 'wired'}
     # Fast read of connected Wi-Fi AP only; never claims a fresh full scan.
     value = {'timestamp': datetime.now(timezone.utc).isoformat(),
              'connected': None, 'estimated': PLATFORM == 'windows'}
@@ -819,16 +929,31 @@ def router_scan_wifi():
             'note': 'Результат API роутера, не ПК. Полнота списка зависит от прошивки.'}
 
 class Handler(BaseHTTPRequestHandler):
+    # Configured in main(); LAN mode is opt-in and token-protected.
+    allow_lan = False
+    lan_hosts = set()
+    lan_urls = []
+    access_token = None
+
     def trusted_request(self):
+        path = urllib.parse.urlsplit(self.path).path
         host = self.headers.get('Host', '')
         permitted_hosts = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
+        if Handler.allow_lan:
+            permitted_hosts.update(Handler.lan_hosts)
         if host not in permitted_hosts:
-            self.send(403, {'error': 'Доступ разрешён только через локальный адрес 127.0.0.1.'})
+            self.send(403, {'error': 'Доступ разрешён только с локального адреса или адреса этого ПК в LAN.'})
             return False
         origin = self.headers.get('Origin')
         if origin and origin not in {f'http://{h}' for h in permitted_hosts}:
             self.send(403, {'error': 'Внешние сайты не могут вызывать локальный API.'})
             return False
+        if Handler.access_token and path.startswith('/api/'):
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            supplied = self.headers.get('X-LAN-Token') or query.get('token', [None])[0]
+            if supplied != Handler.access_token:
+                self.send(403, {'error': 'Недействительный токен доступа. Откройте адрес из окна запуска программы.'})
+                return False
         return True
 
     server_version = f'WiFiAnalyzerPC/{APP_VERSION}'
@@ -859,6 +984,8 @@ class Handler(BaseHTTPRequestHandler):
                 except (ValueError, RuntimeError, OSError) as exc: return self.send(503, {'error': str(exc)})
             if path == '/api/speed/servers':
                 return self.send(200, TWOIP_GEO.catalog())
+            if path == '/api/lan':
+                return self.send(200, {'enabled': Handler.allow_lan, 'urls': Handler.lan_urls})
             if path == '/api/adapters':
                 return self.send(200, {'adapters': wifi_sources(), 'selected': SCAN_CACHE.adapter_id})
             if path == '/api/devices': return self.send(200, scan_devices())
@@ -876,7 +1003,7 @@ class Handler(BaseHTTPRequestHandler):
                                       'source': 'router'})
             if path == '/api/settings': return self.send(200, SETTINGS.load())
             if path == '/api/health': return self.send(200, {'ok': True, 'platform': PLATFORM, 'version': APP_VERSION})
-            files = {'/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/styles.css': 'styles.css', '/original.css': 'original.css', '/material.css': 'material.css', '/speed-custom.css': 'speed-custom.css', '/router.css': 'router.css', '/2ip-servers.json': '2ip-servers.json', }
+            files = {'/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/qrcode.js': 'qrcode.js', '/styles.css': 'styles.css', '/original.css': 'original.css', '/material.css': 'material.css', '/speed-custom.css': 'speed-custom.css', '/router.css': 'router.css', '/2ip-servers.json': '2ip-servers.json', }
             if path in files:
                 filename = WEB / files[path]
                 if not filename.is_file(): return self.send(404, {'error': 'Файл не найден'})
@@ -988,9 +1115,19 @@ def main():
     parser = argparse.ArgumentParser(description='WiFi Analyzer PC — локальная веб-версия анализатора Wi-Fi')
     parser.add_argument('--port', type=int, default=8765, help='Локальный порт, по умолчанию 8765')
     parser.add_argument('--no-browser', action='store_true', help='Не открывать браузер автоматически')
+    parser.add_argument('--lan', action='store_true', help='Слушать также на LAN-адресе (доступ с телефона/другого ПК)')
+    parser.add_argument('--token', default=None, help='Токен доступа для LAN-режима (иначе генерируется случайный)')
     args = parser.parse_args()
+    token = args.token or (secrets.token_urlsafe(12) if args.lan else None)
+    Handler.allow_lan = bool(args.lan)
+    Handler.access_token = token
+    addresses = local_addresses() if args.lan else set()
+    primary = local_ip()
+    ordered = ([primary] if primary in addresses else []) + sorted(a for a in addresses if a != primary)
+    Handler.lan_hosts = {f'{ip}:{args.port}' for ip in addresses}
+    Handler.lan_urls = [f'http://{ip}:{args.port}/?token={token}' for ip in ordered] if args.lan else []
     try:
-        server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
+        server = ThreadingHTTPServer(('0.0.0.0' if args.lan else '127.0.0.1', args.port), Handler)
     except OSError as exc:
         print(f'Не удалось запустить сервер: {exc}', file=sys.stderr)
         raise SystemExit(1)
@@ -1003,6 +1140,11 @@ def main():
     url = f'http://127.0.0.1:{args.port}'
     print(f'WiFi Analyzer PC {APP_VERSION} · {PLATFORM}')
     print(f'Откройте {url} (Ctrl+C для выхода). Доступ только с этого компьютера.')
+    if args.lan:
+        for url in Handler.lan_urls:
+            print(f'LAN-доступ: {url}')
+        print('Токен обязателен. Не публикуйте ссылку: через неё доступны команды роутера.')
+        print(f'Если с телефона не открывается, разрешите входящий трафик на порт {args.port} в брандмауэре Windows.')
     if not args.no_browser:
         threading.Timer(.65, lambda: webbrowser.open(url)).start()
     try:

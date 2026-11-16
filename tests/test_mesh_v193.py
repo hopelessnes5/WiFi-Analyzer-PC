@@ -37,7 +37,8 @@ class MeshTests(unittest.TestCase):
         def fake_api(route):
             if route == 'xqnetwork/topo_graph': raise router.RouterError('HTTP 404')
             return {'code':0,'graph':{'mode':4,'name':'Root'}} if route == 'misystem/topo_graph' else {'code':0,'list':[]}
-        with patch.object(app.ROUTER_SESSION,'api',side_effect=fake_api): data=app.router_read_mesh()
+        with patch.object(app.ROUTER_SESSION,'api',side_effect=fake_api), \
+             patch.object(app,'arp_entries',return_value={}): data=app.router_read_mesh()
         self.assertEqual(data['nodes'],[])
         self.assertIn('не подтверждает',data['diagnostics']['message'])
         self.assertEqual(len(data['diagnostics']['sources']),4)

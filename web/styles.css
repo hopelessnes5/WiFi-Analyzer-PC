@@ -23,3 +23,15 @@
 .mihome-device-link{padding:2px 0;color:var(--accent,#85b8ff);background:none;border:0;text-decoration:underline;text-underline-offset:2px;font:inherit;font-size:11px;cursor:pointer;text-align:left}
 .model-modal{max-width:640px;width:calc(100vw - 32px);max-height:85vh;overflow:auto}
 @media(max-width:520px){.mihome-db-controls,.mihome-db-search{align-items:stretch}.mihome-db-search>button,.mihome-db-controls>button{flex:1 1 auto}}
+
+/* LAN access QR panel */
+.lan-qr-panel .small-muted{margin-top:0}
+.lan-qr-body{display:grid;grid-template-columns:196px 1fr;gap:20px;align-items:start;margin-top:16px}
+.lan-qr-image{width:196px;height:196px;padding:10px;background:#fff;border-radius:12px;display:grid;place-items:center;box-shadow:0 8px 30px #0006}
+.lan-qr-image svg{width:100%;height:100%;display:block;shape-rendering:crispEdges}
+.lan-qr-info{display:flex;flex-direction:column;gap:8px;min-width:0}
+.lan-qr-info label{color:#8796b0;font-size:10px;letter-spacing:.6px;font-weight:800}
+.lan-qr-info .select{max-width:none;width:100%}
+.lan-qr-url{display:flex;gap:8px;align-items:center;min-width:0}
+.lan-qr-url input{flex:1;min-width:0;font-family:Consolas,monospace;font-size:11px}
+@media(max-width:840px){.lan-qr-body{grid-template-columns:1fr;justify-items:center}.lan-qr-info{width:100%}}
