@@ -451,13 +451,20 @@ async function importMiHomeDB(){
   btn.disabled=true;btn.textContent='Импортируется…';
   const status=$('mihome-db-status');status.textContent=`Проверяем ${file.name} · ${(file.size/1048576).toFixed(1)} МиБ…`;
   try{
-    const response=await fetch('/api/device-db/import',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file,cache:'no-store'});
+    const headers={'Content-Type':'application/octet-stream'};
+    if(LAN_TOKEN)headers['X-LAN-Token']=LAN_TOKEN;
+    const response=await fetch('/api/device-db/import',{method:'POST',headers,body:file,cache:'no-store'});
     const data=await response.json();
     if(!response.ok)throw Error(data.error||`HTTP ${response.status}`);
     state.deviceCatalog=data;renderMiHomeStatus();
     toast('Каталог моделей Mi Home подключён');
     if(state.deviceData)await deviceRefresh(false);
-  }catch(e){status.textContent='Импорт не выполнен: '+e.message;toast(e.message,true);}
+  }catch(e){
+    const msg=e instanceof TypeError
+      ?'Сервер не отвечает. Проверьте, запущена ли программа и открыта ли страница по ссылке с токеном из окна запуска.'
+      :e.message;
+    status.textContent='Импорт не выполнен: '+msg;toast(msg,true);
+  }
   finally{btn.disabled=false;btn.textContent='Подключить файл';}
 }
 async function toggleMiHomeDB(){
@@ -824,19 +831,24 @@ async function choose2ipByIp(refresh=false){
   if(info)info.textContent='Определяем внешний IP через 2ip API…';
   if(err){err.hidden=true;err.textContent='';}
   try{
-    const result=await api('/api/speed/geolocation'+(refresh?'?refresh=1':''),{timeout:12500});
+    const result=await api('/api/speed/geolocation'+(refresh?'?refresh=1':''),{timeout:20000});
     if(!result.nearest_id||!result.location||!Array.isArray(result.ranked))throw Error('API не вернул подходящую площадку');
     const chosen=state.speedServers.find(s=>s.id===String(result.nearest_id));
     if(!chosen)throw Error('Ближайший сервер отсутствует в локальном каталоге');
-    twoIpGeoDistances=Object.fromEntries(result.ranked.map(s=>[String(s.id),Number(s.distance_km)]));
+    twoIpGeoDistances=Object.fromEntries(result.ranked.filter(s=>s.distance_km!=null).map(s=>[String(s.id),Number(s.distance_km)]));
     // Sort by geographic distance; keep selection if manually changed while request ran.
     const old=select.value;
     state.speedServers.sort((a,b)=>(twoIpGeoDistances[a.id]??Infinity)-(twoIpGeoDistances[b.id]??Infinity));
     render2ipServerOptions(old);
     if(!twoIpTest.running)select.value=chosen.id;
     const distance=twoIpGeoDistances[chosen.id];
-    info.textContent=`IP ${result.location.ip||'неизвестен'} · ${result.location.city||result.location.country||'геопозиция получена'} · ближайший: ${chosen.city} (${distance.toLocaleString('ru-RU')} км)`;
-    if(!twoIpTest.running)$('speed-connect-label').textContent='Выбран ближайший по IP сервер. Можно начать тест или изменить площадку вручную.';
+    if(result.location?.approximate){
+      if(info)info.textContent=`Геолокация недоступна · регион системы: ${result.location.code||'не определён'} · выбран сервер: ${chosen.city} (примерно)`;
+      if(!twoIpTest.running)$('speed-connect-label').textContent='Автовыбор по региону системы (приблизительно). Для точного результата выберите сервер вручную.';
+    }else{
+      if(info)info.textContent=`IP ${result.location.ip||'неизвестен'} · ${result.location.city||result.location.country||'геопозиция получена'} · ближайший: ${chosen.city}${Number.isFinite(distance)?' ('+distance.toLocaleString('ru-RU')+' км)':''}`;
+      if(!twoIpTest.running)$('speed-connect-label').textContent='Выбран ближайший по IP сервер. Можно начать тест или изменить площадку вручную.';
+    }
   }catch(e){
     if(info)info.textContent='Автоматический выбор недоступен — выберите сервер вручную.';
     if(err){err.hidden=false;err.textContent='Геолокация: '+e.message;}

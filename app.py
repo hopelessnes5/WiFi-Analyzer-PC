@@ -761,6 +761,11 @@ SETTINGS = settings_service.SettingsService(DATA / 'settings.json', LOCK)
 ROUTER_SESSION = router_miwifi.RouterSession()
 TWOIP_GEO = twoip_location.GeoLocator(WEB / '2ip-servers.json', DATA / '2ip_api_token.txt')
 MIHOME_CATALOG = mi_home_db.MiHomeCatalog(DATA)
+try:
+    LOCAL_DB_IMPORT = MIHOME_CATALOG.import_local_candidates()
+except (mi_home_db.CatalogError, OSError) as exc:
+    LOCAL_DB_IMPORT = None
+    print(f'Mi Home SQLite в data/ не импортирован автоматически: {exc}', file=sys.stderr)
 
 
 def router_state():
@@ -948,7 +953,8 @@ class Handler(BaseHTTPRequestHandler):
         if origin and origin not in {f'http://{h}' for h in permitted_hosts}:
             self.send(403, {'error': 'Внешние сайты не могут вызывать локальный API.'})
             return False
-        if Handler.access_token and path.startswith('/api/'):
+        local_host = host.split(':')[0].strip('[]') in ('127.0.0.1', 'localhost', '::1')
+        if Handler.access_token and path.startswith('/api/') and not local_host:
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             supplied = self.headers.get('X-LAN-Token') or query.get('token', [None])[0]
             if supplied != Handler.access_token:

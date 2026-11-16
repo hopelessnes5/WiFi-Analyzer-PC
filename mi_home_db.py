@@ -123,6 +123,26 @@ class MiHomeCatalog:
             self._write_dict(self.config_path, {'enabled': enabled})
         return self.status()
 
+    def import_local_candidates(self):
+        """Pick up a catalog manually copied into the data folder.
+
+        A user who drops the exported .sqlite next to settings.json expects it
+        to be used without hunting through the web form. Only files passing
+        the same schema validation as an upload are promoted.
+        """
+        if self.db_path.exists():
+            return None
+        candidates = [p for p in sorted(self.root.iterdir())
+                      if p.is_file() and p.suffix.lower() in ('.sqlite', '.db')
+                      and p.name != self.db_path.name
+                      and not p.name.startswith(('mihome_import_', 'mihome_upload_'))]
+        for candidate in candidates:
+            try:
+                return {'source': candidate.name, **self.import_file(candidate)}
+            except (CatalogError, OSError):
+                continue
+        return None
+
     def import_file(self, incoming_path):
         """Accept standalone SQLite or ZIP containing the exported Mi Home SQLite."""
         incoming = Path(incoming_path)

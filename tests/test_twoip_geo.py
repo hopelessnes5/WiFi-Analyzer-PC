@@ -6,7 +6,7 @@ import tempfile
 import unittest
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from twoip_location import GeoLocator, haversine, parse_location
+from twoip_location import GeoLocator, haversine, parse_location, parse_fallback_location
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -46,6 +46,33 @@ class TwoIpGeoTests(unittest.TestCase):
             self.assertEqual(len(calls),1)
             m.nearest(refresh=True)
             self.assertEqual(len(calls),2)
+
+    def test_fallback_location_parser(self):
+        loc=parse_fallback_location({'ip':'198.51.100.7','city':'Temryuk','country':'RU','loc':'45.2689,37.3975'})
+        self.assertEqual(loc['code'],'RU')
+        self.assertAlmostEqual(loc['lat'],45.2689)
+        self.assertAlmostEqual(loc['lon'],37.3975)
+        with self.assertRaises(ValueError):parse_fallback_location({'loc':'bad'})
+
+    def test_network_failure_uses_fallback_geo(self):
+        from urllib.error import URLError
+        with tempfile.TemporaryDirectory() as d:
+            m=self.make(d,lambda key: (_ for _ in ()).throw(URLError('offline')))
+            m.fallback_fetcher=lambda:{'ip':'198.51.100.8','city':'Moscow','country':'RU','loc':'55.75,37.62'}
+            r=m.nearest()
+            self.assertEqual(r['source'],'ipinfo-fallback')
+            self.assertEqual(r['nearest_id'],'1')
+            self.assertFalse(r.get('approximate',False))
+
+    def test_all_geo_sources_fail_selects_locale_server(self):
+        from urllib.error import URLError
+        with tempfile.TemporaryDirectory() as d:
+            m=self.make(d,lambda key: (_ for _ in ()).throw(URLError('offline')))
+            m.fallback_fetcher=lambda: (_ for _ in ()).throw(URLError('offline'))
+            r=m.nearest()
+            self.assertEqual(r['source'],'locale')
+            self.assertTrue(r['approximate'])
+            self.assertIn(r['nearest_id'],('1','2'))
 
     def test_bad_api_does_not_fake_server(self):
         with tempfile.TemporaryDirectory() as d:

@@ -4,6 +4,7 @@ The API token stays on the local Python server; it never appears in HTML/JS or
 in responses. The static, saved speed-server catalogue has GPS coordinates.
 """
 import json
+import locale
 import math
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ import time
 from urllib import request, parse, error
 
 API_URL = "https://api.2ip.io/"
+FALLBACK_URL = "https://ipinfo.io/json"
 TTL_SECONDS = 10 * 60
 
 
@@ -47,11 +49,27 @@ def parse_location(value):
             'lat':lat,'lon':lon}
 
 
+def parse_fallback_location(value):
+    """Parse the minimal IP-geolocation JSON used when the 2ip API is down."""
+    if not isinstance(value, dict): raise ValueError('Некорректный ответ геосервиса')
+    parts = str(value.get('loc') or '').split(',')
+    if len(parts) != 2: raise ValueError('Геосервис не вернул координаты')
+    try: lat, lon = float(parts[0]), float(parts[1])
+    except (TypeError, ValueError): raise ValueError('Геосервис вернул некорректные координаты') from None
+    if not (math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ValueError('Геосервис вернул некорректные координаты')
+    country = str(value.get('country') or '')[:2].upper()
+    return {'ip': str(value.get('ip') or '')[:48], 'city': str(value.get('city') or '')[:100],
+            'country': str(value.get('country') or '')[:100], 'code': country,
+            'lat': lat, 'lon': lon}
+
+
 class GeoLocator:
-    def __init__(self, static_file, token_file, fetcher=None, clock=None):
+    def __init__(self, static_file, token_file, fetcher=None, clock=None, fallback_fetcher=None):
         self.static_file=Path(static_file)
         self.token_file=Path(token_file)
         self.fetcher=fetcher or self._fetch
+        self.fallback_fetcher=fallback_fetcher or self._fetch_fallback
         self.clock=clock or time.monotonic
         self.lock=threading.RLock()
         self.location=None
@@ -74,11 +92,37 @@ class GeoLocator:
     def _fetch(token):
         url=API_URL+'?'+parse.urlencode({'token':token})
         rq=request.Request(url,headers={'Accept':'application/json','User-Agent':'WiFiAnalyzerPC/1.9.1'})
-        with request.urlopen(rq,timeout=8) as response:
+        with request.urlopen(rq,timeout=6) as response:
             if not 200<=response.status<300:raise RuntimeError('Ответ API: HTTP '+str(response.status))
             data=response.read(16001)
         if len(data)>16000:raise ValueError('Слишком большой ответ API геолокации')
         return json.loads(data.decode('utf-8'))
+
+    @staticmethod
+    def _fetch_fallback():
+        rq = request.Request(FALLBACK_URL, headers={'Accept': 'application/json',
+                                                     'User-Agent': 'WiFiAnalyzerPC/2.0.0'})
+        with request.urlopen(rq, timeout=6) as response:
+            data = response.read(16001)
+        if len(data) > 16000: raise ValueError('Ответ геосервиса слишком большой')
+        return json.loads(data.decode('utf-8'))
+
+    @staticmethod
+    def _locale_country():
+        name = locale.getlocale()[0] or ''
+        return name.split('_')[-1].upper()[:2] if '_' in name else ''
+
+    def _locale_result(self, country):
+        preferred = [s for s in self.servers if s.get('country_code') == country]
+        chosen = (preferred or self.servers)[0] if self.servers else None
+        if chosen is None: raise RuntimeError('Локальный каталог серверов пуст')
+        return {'location': {'ip': '', 'city': '', 'country': country, 'code': country,
+                             'lat': None, 'lon': None, 'approximate': True},
+                'nearest_id': chosen['id'],
+                'ranked': [{'id': s['id'], 'distance_km': None} for s in (preferred or self.servers)],
+                'source': 'locale', 'cached': False, 'approximate': True,
+                'method': 'locale',
+                'note': 'Геолокация недоступна; сервер выбран по региону системы — проверьте выбор вручную.'}
 
     def nearest(self,refresh=False):
         with self.lock:
@@ -86,24 +130,33 @@ class GeoLocator:
             if not key:raise RuntimeError('Токен 2ip API не настроен (data/2ip_api_token.txt или TWOIP_API_TOKEN)')
             now=self.clock()
             refreshed = refresh or not self.location or key!=self.last_token or self.checked_at is None or now-self.checked_at>TTL_SECONDS
+            source = '2ip-api'
             if refreshed:
                 try:
                     raw=self.fetcher(key)
                     self.location=parse_location(raw)
                     self.checked_at=self.clock()
                     self.last_token=key
-                except error.HTTPError as exc:
-                    raise RuntimeError('2ip API вернул HTTP '+str(exc.code)) from None
-                except error.URLError as exc:
-                    raise RuntimeError('Не удалось обратиться к 2ip API: ошибка сети/DNS/TLS') from None
-                except TimeoutError:
-                    raise RuntimeError('2ip API не ответил за 8 секунд') from None
                 except json.JSONDecodeError:
                     raise RuntimeError('2ip API вернул некорректный JSON') from None
+                except (error.HTTPError, error.URLError, TimeoutError, OSError):
+                    # 2ip host may be unreachable. Try a minimal IP-geolocation
+                    # service, then fall back to the system locale.
+                    try:
+                        raw=self.fallback_fetcher()
+                        self.location=parse_fallback_location(raw)
+                        self.checked_at=self.clock()
+                        self.last_token=key
+                        source='ipinfo-fallback'
+                    except (error.HTTPError, error.URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+                        return self._locale_result(self._locale_country())
+            if (self.location or {}).get('approximate'):
+                return self._locale_result(self.location.get('code', ''))
             loc=self.location
             ranked=sorted(({'id':s['id'],'distance_km':round(haversine(loc['lat'],loc['lon'],s['lat'],s['lon']),1)}
                            for s in self.servers),key=lambda x:x['distance_km'])
             if not ranked:raise RuntimeError('Локальный каталог серверов пуст')
             return {'location':dict(loc),'nearest_id':ranked[0]['id'],'ranked':ranked,
-                    'source':'2ip-api','cached':not refreshed,
-                    'method':'geo-distance','note':'Ближайший географически; минимальная задержка не гарантируется'}
+                    'source':source,'cached':not refreshed,
+                    'method':'geo-distance',
+                    'note':'Ближайший географически' + (' (резервный геосервис)' if source!='2ip-api' else '') + '; минимальная задержка не гарантируется'}
